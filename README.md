@@ -26,7 +26,7 @@
 | 相册 | 搜索、照片/视频筛选、**年 / 月下拉选择**、排序、网格密度、懒加载、缩略图 |
 | 查看器 | 全屏预览、缩放拖动、视频播放、下载原图 |
 | 删除 | 多选删除 → 回收站；可恢复 / 彻底删除 / 清空；回收站也有预览图 |
-| **私密相册** | 管理员在相册多选「移入私密相册」，存到 `.private/`；普通账号看不到、也读不到原图与预览图；可移出或彻底删除 |
+| **私密相册** | 独立入口（相册下方）；管理员多选「移入私密相册」，或在上传页勾选「上传到私密相册」直接上传；存到 `.private/`，普通账号看不到、也读不到原图与预览图；可移出或彻底删除 |
 | 上传记录 | 逐条记录（含跳过、失败）、按账号/类型/搜索筛选、点击回看、清理 |
 | 全局设置 | 上传/下载限速、低速模式、增量备份、定时清理、缩略图重建 |
 | 运维 | 在线更新 / 回滚、设备详情（CPU、内存、磁盘、负载、运行时长） |
@@ -146,7 +146,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 | 分组 | 接口 |
 |---|---|
 | 认证 | `POST /api/login`、`GET /api/status` |
-| 上传 | `POST /api/init`、`PUT /api/chunk`、`POST /api/finish` |
+| 上传 | `POST /api/init`（可带 `vault:true` 直接存入私密相册，仅管理员）、`PUT /api/chunk`、`POST /api/finish` |
 | 浏览 | `GET /api/list`、`GET /api/media`、`GET /api/thumb` |
 | 删除 / 回收站 | `POST /api/delete`、`POST /api/delete-batch`、`GET /api/trash`、`POST /api/trash-restore`、`POST /api/trash-delete`、`POST /api/trash-empty` |
 | 私密相册（仅管理员） | `GET /api/vault`、`POST /api/vault-move`、`POST /api/vault-restore`、`POST /api/vault-delete`；原图需 `GET /api/media?f=…&vault=1` |
@@ -173,12 +173,11 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 | `cleanBackups` | 清理旧程序备份 `.bak` | 关闭 |
 | `cleanTrash` | 清理回收站超期文件 | 关闭 |
 
-清理逻辑：**每天检查一次**；周期到期才扫描；**没有任何可清理内容时不执行删除**。
+清理逻辑：**每天检查一次**；周期到期才扫描；**没有任何可清理内容时不执行删除**；定时清理只删超过 `cleanDays` 的内容。
 
-「立即清理」（`POST /api/cleanup`）不受周期与总开关限制，但**始终遵守保留天数**——
-只删除超过 `cleanDays` 的内容；返回 `young` 字段说明「存在但未超期」的数量，
-`days` 为当前保留天数，界面据此提示「回收站 1 项未满 30 天，保留」。
-要立刻清空回收站请用「回收站 → 清空回收站」（`/api/trash-empty`）。
+「立即清理」（`POST /api/cleanup`）是手动执行：**直接删除已勾选的项目，不受保留天数与总开关限制**
+（回收站与 `.bak` 会一并清空，删除后不可恢复），但会跳过 10 分钟内仍在写入的 `.part` 分片，
+避免打断正在进行的上传。返回 `days` 为当前保留天数，`young` 为「存在但未超期」的数量（手动执行时恒为 0）。
 
 ---
 
@@ -199,6 +198,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 - 管理类接口（设置、记录、回收站、私密相册、更新、清理）仅 `admin` 可调用；
 - 私密相册：文件在 `.private/`（相册遍历跳过）；原图必须带 `vault=1` 且为管理员才返回，
   非管理员请求该路径得到 404、带 `vault=1` 得到 403；其缩略图对非管理员同样返回 404；
+  上传接口 `vault:true` 同样只接受管理员会话；
 - 单文件上限 4GB（FAT32 限制）；
 - 仅监听局域网地址，默认不对公网开放。
 
@@ -220,7 +220,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 
 ## 13. 版本
 
-当前：**2026-11-06.11**
+当前：**2026-11-06.12**
 
 | 版本 | 主要变更 |
 |---|---|
@@ -232,6 +232,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 | `.9` | 月份筛选改为「年 / 月」下拉；回收站显示预览图；**私密相册**（仅管理员）；清理报告计数修正 |
 | `.10` | 设备详情新增「本程序占用 / 协程数」（读 `/proc/self/statm`，不触发 GC 停顿） |
 | `.11` | 「立即清理」说明保留期规则与未清理数量、不再受总开关限制；`/api/cleanup` 返回 `young` / `days` |
+| `.12` | 私密相册独立入口（相册下方）+ 支持直接上传到私密相册；「立即清理」改为立即删除勾选项目（不受保留天数）；管理员密码更新 |
 
 ---
 

@@ -34,7 +34,7 @@ const maxChunk = 4 << 20 // server-side cap for one PUT, browser sends 2 MiB
 
 // Bump this whenever a new binary is built; /api/version exposes it and
 // /api/update uses "-version" to prove a candidate binary can actually run.
-const buildTag = "2026-11-06.11"
+const buildTag = "2026-11-06.12"
 
 // The ONT has no reliable /etc/localtime. Pin archive dates to Beijing time
 // so a photo taken just after midnight does not land in the previous UTC day.
@@ -190,7 +190,7 @@ type historyEntry struct {
 // converted to hashes in memory at startup.
 var defaultAccounts = []account{
 	{"user", "8492f1e0be9a48501c987980a6ab99c39d91190f4c003bd495f4d966b13d35a2", "user"},
-	{"admin", "ee36aa1744d2145fd8f6fbca5b1032309f46aabd36630feeaf452a541ff1f321", "admin"},
+	{"admin", "7daf9a647de2731af932c2260a50169f63129302e3aa73e58faac8627d2922d8", "admin"},
 }
 
 func passHash(p string) string {
@@ -207,6 +207,7 @@ type job struct {
 	Tmp      string
 	Final    string
 	MTime    int64 // photo capture time in unix ms, used for the file timestamp
+	Vault    bool  // destination is .private/ rather than the public archive
 }
 
 type server struct {
@@ -531,6 +532,7 @@ type initReq struct {
 	Name  string `json:"name"`
 	Size  int64  `json:"size"`
 	MTime int64  `json:"mtime"`
+	Vault bool   `json:"vault"` // upload straight into the private album (admin only)
 }
 
 func safeName(n string) string {
@@ -584,19 +586,33 @@ func (s *server) init(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Uploads can target the private album directly. That is admin-only and
+	// lands in .private/, so the gallery never lists these files.
+	destRoot := s.dir
+	if req.Vault {
+		if s.roleOf(r) != "admin" {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "只有管理员可以上传到私密相册"})
+			return
+		}
+		destRoot = s.vaultDir
+	}
+
 	mt := req.MTime
 	if mt <= 0 {
 		mt = time.Now().UnixNano() / int64(time.Millisecond)
 	}
 	t := time.Unix(0, mt*int64(time.Millisecond)).In(beijing)
-	day := filepath.Join(s.dir, t.Format("2006"), t.Format("01"), t.Format("02"))
+	day := filepath.Join(destRoot, t.Format("2006"), t.Format("01"), t.Format("02"))
 	id := jobID(name, req.Size, mt)
+	if req.Vault {
+		id = "v" + id // keep .part checkpoints of both targets apart
+	}
 	tmp := filepath.Join(s.tmpDir, id+".part")
 	final := filepath.Join(day, name)
 
 	if st, err := os.Stat(final); err == nil {
 		if st.Size() == req.Size {
-			rel, _ := filepath.Rel(s.dir, final)
+			rel, _ := filepath.Rel(destRoot, final)
 			s.appendHistory(historyEntry{
 				Time:   time.Now().In(beijing).Format("2006-01-02 15:04:05"),
 				User:   s.userOf(r),
@@ -630,7 +646,7 @@ func (s *server) init(w http.ResponseWriter, r *http.Request) {
 	j := s.jobs[id]
 	s.mu.Unlock()
 	if j == nil {
-		j = &job{ID: id, Name: name, Size: req.Size, Tmp: tmp, Final: final, MTime: mt}
+		j = &job{ID: id, Name: name, Size: req.Size, Tmp: tmp, Final: final, MTime: mt, Vault: req.Vault}
 		// A leftover .part from an interrupted upload is a resumable checkpoint.
 		if st, err := os.Stat(tmp); err == nil {
 			j.Uploaded = st.Size()
@@ -772,7 +788,11 @@ func (s *server) finish(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	s.invalidateList()
 
-	rel, relErr := filepath.Rel(s.dir, j.Final)
+	root := s.dir
+	if j.Vault {
+		root = s.vaultDir
+	}
+	rel, relErr := filepath.Rel(root, j.Final)
 	if relErr != nil {
 		rel = j.Final
 	}
@@ -2065,6 +2085,8 @@ func (s *server) history(w http.ResponseWriter, r *http.Request) {
 			e.State = "ok"
 		} else if _, err := os.Stat(filepath.Join(s.trashDir, clean)); err == nil {
 			e.State = "trashed"
+		} else if _, err := os.Stat(filepath.Join(s.vaultDir, clean)); err == nil {
+			e.State = "vault"
 		} else {
 			e.State = "missing"
 		}
@@ -2285,23 +2307,32 @@ func (s *server) maybeCleanup() {
 	}
 }
 
-// runCleanup removes aged upload-log lines, abandoned .part checkpoints,
-// stray temporary files and (opt-in) the binary backup / old trash files.
-// It first scans for anything that qualifies; if there is nothing old enough
-// it returns immediately without touching a single file.
-// manual=true is the "立即清理" button: it ignores the schedule toggle (the
-// button is an explicit request) but still honours the retention window, so a
-// photo deleted two minutes ago is never purged by accident.
+// runCleanup removes upload-log lines, abandoned .part checkpoints, stray
+// temporary files and (opt-in) the binary backup / old trash files.
+//
+// Scheduled runs only touch items older than the retention window. A manual
+// run ("立即清理") is an explicit admin request, so it ignores both the
+// schedule toggle and the retention window: whatever is ticked in the
+// settings is removed right away. The scan-then-delete split is kept so a
+// scheduled run with nothing to do still never touches a single file.
 func (s *server) runCleanup(manual bool) cleanupReport {
 	var rep cleanupReport
-	var found cleanCounts // aged items seen by the read-only scan
-	var young cleanCounts // items that exist but are not old enough yet
+	var found cleanCounts // items the read-only scan will delete
+	var young cleanCounts // exists but inside the retention window
 	cfg := s.getSettings()
 	rep.Days = cfg.CleanDays
 	if !cfg.CleanEnabled && !manual {
 		return rep
 	}
 	cutoff := time.Now().Add(-time.Duration(cfg.CleanDays) * 24 * time.Hour)
+	// In-flight uploads are writing their .part right now; never sweep a
+	// checkpoint that a running transfer still needs. This only relaxes the
+	// manual mode, where the cutoff would otherwise be "everything".
+	tmpCutoff := cutoff
+	if manual {
+		cutoff = time.Now().Add(time.Minute) // everything that exists is eligible
+		tmpCutoff = time.Now().Add(-10 * time.Minute)
+	}
 	var histPath string
 	var histOut []string
 	if p := historyPath(); cfg.CleanHistory && p != "" {
@@ -2323,7 +2354,7 @@ func (s *server) runCleanup(manual bool) cleanupReport {
 	if cfg.CleanParts {
 		filepath.Walk(s.tmpDir, func(p string, info os.FileInfo, err error) error {
 			if err == nil && info != nil && !info.IsDir() && strings.HasSuffix(p, ".part") {
-				if info.ModTime().Before(cutoff) {
+				if info.ModTime().Before(tmpCutoff) {
 					found.Parts++
 				} else {
 					young.Parts++
@@ -2346,7 +2377,7 @@ func (s *server) runCleanup(manual bool) cleanupReport {
 			continue
 		}
 		if info, err := e.Info(); err == nil {
-			if info.ModTime().Before(cutoff) {
+			if info.ModTime().Before(tmpCutoff) {
 				found.Tmp++
 			} else {
 				young.Tmp++
@@ -2385,7 +2416,7 @@ func (s *server) runCleanup(manual bool) cleanupReport {
 	}
 	if cfg.CleanParts {
 		filepath.Walk(s.tmpDir, func(p string, info os.FileInfo, err error) error {
-			if err == nil && info != nil && !info.IsDir() && strings.HasSuffix(p, ".part") && info.ModTime().Before(cutoff) {
+			if err == nil && info != nil && !info.IsDir() && strings.HasSuffix(p, ".part") && info.ModTime().Before(tmpCutoff) {
 				if os.Remove(p) == nil {
 					rep.Parts++
 				}
@@ -2402,7 +2433,7 @@ func (s *server) runCleanup(manual bool) cleanupReport {
 			continue
 		}
 		info, err := e.Info()
-		if err == nil && info.ModTime().Before(cutoff) {
+		if err == nil && info.ModTime().Before(tmpCutoff) {
 			if os.Remove(filepath.Join(dir, n)) == nil {
 				rep.Tmp++
 			}

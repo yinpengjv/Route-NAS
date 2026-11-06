@@ -192,6 +192,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand)}
 .h2{font-size:11px;color:var(--faint);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hbadge{font-size:10.5px;padding:3px 8px;border-radius:999px;background:#E1F5EE;color:var(--ok);font-weight:600;flex:none}
 .hbadge.trashed{background:#FFF1E8;color:#B54708}
+.hbadge.vault{background:#EFE9FB;color:#6B3FA0}
 .hbadge.missing{background:#F1EFEA;color:var(--faint)}
 .hbadge.fail{background:#FCEBEB;color:var(--danger)}
 .hprev{font-size:11.5px;color:var(--brand);font-weight:600;flex:none}
@@ -320,6 +321,7 @@ body.desktop .selbar{bottom:16px}
     <nav class="sidenav">
       <button data-view="upload" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>上传</button>
       <button data-view="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>相册</button>
+      <button data-view="vault" id="sideVault" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>私密相册</button>
       <button data-view="manage" id="sideManage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-2.8 2.8-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.3h-4v-.3a1.6 1.6 0 0 0-2.7-1.1l-.1.1-2.8-2.8.1-.1A1.6 1.6 0 0 0 3.6 15H3.3v-4h.3a1.6 1.6 0 0 0 1.1-2.7l-.1-.1 2.8-2.8.1.1A1.6 1.6 0 0 0 10.2 4.4V4.1h4v.3a1.6 1.6 0 0 0 2.7 1.1l.1-.1 2.8 2.8-.1.1A1.6 1.6 0 0 0 20.6 11h.3v4h-.3a1.6 1.6 0 0 0-1.2.9z"/></svg>管理<span class="adminpill">admin</span></button>
     </nav>
     <div class="sidecard">
@@ -382,6 +384,7 @@ body.desktop .selbar{bottom:16px}
           <button id="stop" disabled>暂停</button>
           <button id="clear">清空</button>
         </div>
+        <label class="checkline" id="vaultUploadRow" hidden style="justify-content:center;margin-top:10px"><input type="checkbox" id="uploadToVault"> 上传到私密相册（不进入普通相册）</label>
         <div class="hint" id="skipHint" style="text-align:center;margin-top:6px"></div>
       </section>
       <div class="resumebar" id="resumeBar" hidden><span>↻</span><span id="resumeText"></span><button id="resumeClear">知道了</button></div>
@@ -403,6 +406,7 @@ body.desktop .selbar{bottom:16px}
           <select class="sel" id="sortSel"><option value="newest">拍摄时间 ↓</option><option value="oldest">拍摄时间 ↑</option><option value="largest">文件从大到小</option><option value="name">文件名</option></select>
           <select class="sel" id="densitySel"><option value="0">自动列数</option><option value="3">3 列</option><option value="4">4 列</option><option value="5">5 列</option><option value="6">6 列</option></select>
           <button class="chip" id="selectMode">多选</button>
+          <button class="chip" id="openVault" hidden>私密相册</button>
           <button class="chip" id="refreshGal">刷新</button>
         </div>
         <div class="datepick" id="datePick" hidden>
@@ -420,6 +424,15 @@ body.desktop .selbar{bottom:16px}
       <div class="hint">缩略图由手机浏览器渲染，光猫不做转码。视频点开查看器才加载，避免同时读取多个大文件。HEIC、MKV、AVI 等格式可能无法在线预览，可下载原文件。</div>
     </div>
 
+    <div class="view" id="viewVault" hidden>
+      <div class="managehead"><button id="vaultBack">‹ 返回相册</button><h2>私密相册</h2></div>
+      <section class="card">
+        <div class="cardhead"><span>私密相册 · 仅管理员可见</span><span style="display:flex;gap:6px"><button class="upbtn" id="vaultUpload">上传到这里</button><button class="upbtn" id="vaultRefresh">刷新</button></span></div>
+        <div class="hint" style="margin-top:10px">文件存放在 U 盘的 <b>.private/</b> 目录，普通账号的相册里完全看不到，也读不到原图与预览图；只有管理员登录后才能查看、上传、移出。</div>
+        <div class="trashgrid" id="vaultGrid"></div>
+      </section>
+    </div>
+
     <div class="view" id="viewManage" hidden>
       <div class="managehead"><button id="manageBack">‹ 返回</button><h2>管理</h2></div>
       <div class="mtabs" id="manageTabs">
@@ -427,7 +440,6 @@ body.desktop .selbar{bottom:16px}
         <button class="mtab" data-mtab="update">程序更新</button>
         <button class="mtab" data-mtab="history">上传记录</button>
         <button class="mtab" data-mtab="trash">回收站</button>
-        <button class="mtab" data-mtab="private" id="tabPrivate">私密相册</button>
         <button class="mtab" data-mtab="settings">设置</button>
       </div>
       <section class="card" id="mDevice">
@@ -472,11 +484,6 @@ body.desktop .selbar{bottom:16px}
         <div class="cardhead"><span>回收站 · 仅管理员</span><span style="display:flex;gap:6px"><button class="upbtn danger" id="trashEmpty">清空回收站</button><button class="upbtn" id="trashRefresh">刷新</button></span></div>
         <div class="hint" style="margin-top:10px">删除的照片先移到这里，可随时恢复；彻底删除或清空后不可找回。上传记录里的预览图在回收站期间仍然可用。</div>
         <div class="trashgrid" id="trashGrid"></div>
-      </section>
-      <section class="card" id="mPrivate" hidden>
-        <div class="cardhead"><span>私密相册 · 仅管理员</span><span style="display:flex;gap:6px"><button class="upbtn" id="vaultRefresh">刷新</button></span></div>
-        <div class="hint" style="margin-top:10px">在相册里多选后点「移入私密相册」即可收藏到这里。文件实际存放在 U 盘的 <b>.private/</b> 目录，普通账号的相册里完全看不到，也读不到原图与预览图；只有管理员登录后才能查看和移出。</div>
-        <div class="trashgrid" id="vaultGrid"></div>
       </section>
       <section class="card" id="mSettings" hidden>
         <div class="cardhead"><span>全局设置 · 仅管理员</span><span class="verpill">保存在 U 盘</span></div>
@@ -531,7 +538,7 @@ body.desktop .selbar{bottom:16px}
         </div>
         <div class="uprow"><button class="upbtn" id="setSave">保存设置</button><button class="upbtn" id="cleanNow">立即清理</button></div>
         <div class="upstat" id="setStat"></div>
-        <div class="hint">总开关、周期与各项目开关都保存在 U 盘，改完立即生效，无需重启服务。「立即清理」不受周期与总开关限制，但<b>始终遵守保留天数</b>：只有超过该天数的记录、残留分片、临时文件、旧程序备份与回收站文件才会被删除；今天刚删的照片不会被清掉，要立刻清空请用「回收站 → 清空回收站」。</div>
+        <div class="hint">总开关、周期与各项目开关都保存在 U 盘，改完立即生效，无需重启服务。「立即清理」是手动执行：<b>直接删除已勾选的项目，不受文件保留天数限制</b>（回收站与 .bak 会一并清空，删除后不可恢复；正在上传的分片会自动跳过）。定时清理仍按「保留天数」执行。</div>
       </section>
     </div>
   </main>
@@ -576,6 +583,7 @@ let currentView = 'upload', currentMTab = 'device';
 let queue = [], running = false, stopped = false, wakeLock = null;
 let skipPolicy = true;  // admin-configured: skip files already on the stick
 let slowPolicy = false; // admin-configured: pause 150ms between upload chunks
+let uploadVault = false; // admin: this batch goes into .private/ instead of the gallery
 let rebuilding = false;
 let galleryFiles = [], galleryFilter = 'all', yearFilter = 'all', monthFilter = 'all', searchText = '', sortMode = 'newest', density = 0;
 let knownFiles = new Map(), selectMode = false, selected = new Set();
@@ -808,6 +816,9 @@ function renderAccount() {
   const adm = currentRole === 'admin';
   $('sideManage').hidden = !adm;
   $('amManage').hidden = !adm;
+  $('sideVault').hidden = !adm;
+  $('openVault').hidden = !adm;
+  $('vaultUploadRow').hidden = !adm;
   document.querySelectorAll('.mtab').forEach(t => {
     const adminOnly = t.dataset.mtab !== 'device';
     t.hidden = adminOnly && !adm;
@@ -856,14 +867,17 @@ $('loginForm').onsubmit = async e => {
 
 function switchView(v) {
   if (v === 'manage' && currentRole !== 'admin') { toast('只有管理员可以进入管理面板'); return; }
+  if (v === 'vault' && currentRole !== 'admin') { toast('只有管理员可以查看私密相册'); return; }
   currentView = v;
   $('viewUpload').hidden = v !== 'upload';
   $('viewGallery').hidden = v !== 'gallery';
+  $('viewVault').hidden = v !== 'vault';
   $('viewManage').hidden = v !== 'manage';
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
-  $('viewTitle').textContent = v === 'upload' ? '上传照片' : (v === 'gallery' ? '相册' : '管理');
+  $('viewTitle').textContent = v === 'upload' ? '上传照片' : (v === 'gallery' ? '相册' : (v === 'vault' ? '私密相册' : '管理'));
   $('manageBack').hidden = document.body.classList.contains('desktop');
   if (v === 'gallery') { if (!galleryFiles.length) loadGallery(); else renderGallery(); }
+  if (v === 'vault') loadVault();
   if (v === 'manage') { loadSystem(); switchManage(currentMTab); }
   window.scrollTo({ top: 0 });
 }
@@ -872,11 +886,10 @@ function switchManage(t) {
   const adm = currentRole === 'admin';
   if (!adm && t !== 'device') t = 'device';
   currentMTab = t;
-  ['device', 'update', 'history', 'trash', 'private', 'settings'].forEach(k => { $('m' + k.charAt(0).toUpperCase() + k.slice(1)).hidden = k !== t; });
+  ['device', 'update', 'history', 'trash', 'settings'].forEach(k => { $('m' + k.charAt(0).toUpperCase() + k.slice(1)).hidden = k !== t; });
   document.querySelectorAll('.mtab').forEach(b => b.classList.toggle('active', b.dataset.mtab === t));
   if (t === 'history') loadHistory();
   if (t === 'trash') loadTrash();
-  if (t === 'private') loadVault();
   if (t === 'device') loadSystem();
   if (t === 'settings') loadSettings();
 }
@@ -1005,7 +1018,7 @@ function renderQueueStatsOnly() {
   $('queueStats').textContent = queue.length ? ('共 ' + queue.length + ' 个文件 · ' + parts.join(' · ')) : '';
 }
 async function keepAwake() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
-function initBody(q) { return JSON.stringify({ name: q.file.name, size: q.file.size, mtime: q.file.lastModified || Date.now() }); }
+function initBody(q) { return JSON.stringify({ name: q.file.name, size: q.file.size, mtime: q.file.lastModified || Date.now(), vault: uploadVault }); }
 async function noteEvent(action, q, result) {
   if (DEMO || !token) return;
   try {
@@ -1076,7 +1089,7 @@ $('start').onclick = async () => {
   const tail = skipped ? '，跳过 ' + skipped + ' 个已备份' : '';
   msg(failed ? ('完成 ' + done + ' 个，失败 ' + failed + ' 个' + tail + '，可重新上传续传') : ('完成 ' + done + ' 个文件' + tail), failed ? 'err' : 'ok');
   saveResume(); refreshDisk(); loadSystem(); loadHeroCount(); loadKnown();
-  if (currentRole === 'admin') loadHistory();
+  if (currentRole === 'admin') { loadHistory(); loadVault(); }
   galleryFiles = []; if (currentView === 'gallery') loadGallery();
 };
 $('stop').onclick = () => { stopped = true; msg('已暂停，点开始上传可继续', ''); };
@@ -1452,6 +1465,10 @@ function resultLabel(e) {
   if (e.action === 'delete' || e.action === 'delete-batch' || e.result === 'trashed') return ['已删除', 'trashed'];
   if (e.action === 'restore') return ['已恢复', ''];
   if (e.action === 'purge' || e.action === 'trash-empty') return ['已清理', 'missing'];
+  if (e.action === 'vault') return ['已移入私密', 'vault'];
+  if (e.action === 'vault-restore') return ['已移出私密', ''];
+  if (e.action === 'vault-purge') return ['私密已删', 'missing'];
+  if (e.state === 'vault') return ['私密相册', 'vault'];
   if (e.state === 'trashed') return ['回收站', 'trashed'];
   if (e.state === 'missing') return ['源已移除', 'missing'];
   return ['已完成', ''];
@@ -1650,6 +1667,19 @@ function renderVault() {
   observeLazy();
 }
 $('vaultRefresh').onclick = loadVault;
+$('vaultBack').onclick = () => switchView('gallery');
+$('openVault').onclick = () => switchView('vault');
+$('vaultUpload').onclick = () => {
+  uploadVault = true;
+  $('uploadToVault').checked = true;
+  renderSkipHint(); loadKnown();
+  switchView('upload');
+  toast('接下来选择的文件会存入私密相册');
+};
+$('uploadToVault').onchange = e => {
+  uploadVault = e.target.checked;
+  renderSkipHint(); loadKnown();
+};
 
 function setStat(t, k) { const el = $('setStat'); el.textContent = t || ''; el.className = 'upstat' + (k ? ' ' + k : ''); }
 const demoSettings = { uploadLimitKBs: 0, downloadLimitKBs: 0, skipExisting: true, slowMode: false, cleanEnabled: true, cleanIntervalDays: 1, cleanDays: 30, cleanHistory: true, cleanParts: true, cleanTmp: true, cleanBackups: false, cleanTrash: false };
@@ -1729,33 +1759,30 @@ $('rebuildThumbs').onclick = async () => {
 };
 $('cleanNow').onclick = async () => {
   if (DEMO) { setStat('演示预览，不会真的清理', 'err'); return; }
-  if (!(await ask('立即清理', '只清理「超过保留天数」的内容：记录、残留分片、临时文件，以及（按开关）旧程序备份和回收站文件。今天刚删的文件不会被动到。'))) return;
+  const picks = [];
+  if ($('setCleanHistory').checked) picks.push('上传记录');
+  if ($('setCleanParts').checked) picks.push('残留分片');
+  if ($('setCleanTmp').checked) picks.push('临时文件');
+  if ($('setCleanBackups').checked) picks.push('旧程序备份 .bak');
+  if ($('setCleanTrash').checked) picks.push('回收站文件');
+  if (!picks.length) { setStat('没有勾选任何清理项目，请先在上方勾选。', 'err'); return; }
+  if (!(await ask('立即清理', '将立刻删除：' + picks.join('、') +
+    '。\n不受「文件保留天数」限制，删除后无法恢复（回收站与 .bak 会一并清空）。正在上传的分片会自动跳过。继续？',
+    [{ label: '取消', value: false }, { label: '立即清理', value: true, kind: 'danger2' }]))) return;
   try {
     const r = await api('/api/cleanup', { method: 'POST' });
     const done = r.history + r.parts + r.tmp + r.backups + r.trash;
-    const y = r.young || {};
-    const pend = [];
-    if (y.trash) pend.push('回收站 ' + y.trash + ' 项');
-    if (y.backups) pend.push('旧程序备份 ' + y.backups + ' 个');
-    if (y.parts) pend.push('分片 ' + y.parts + ' 个');
-    if (y.tmp) pend.push('临时文件 ' + y.tmp + ' 个');
-    if (y.history) pend.push('记录 ' + y.history + ' 条');
-    if (done) {
-      setStat('已清理：记录 ' + r.history + ' 条 · 分片 ' + r.parts + ' 个 · 临时文件 ' + r.tmp + ' 个 · 备份 ' + r.backups + ' 个 · 回收站 ' + r.trash + ' 个' +
-        (pend.length ? '；另有 ' + pend.join('、') + ' 未满 ' + (r.days || 30) + ' 天，保留' : ''), 'ok');
-    } else if (pend.length) {
-      setStat('没有超过 ' + (r.days || 30) + ' 天的内容可清理。仍在保留期内：' + pend.join('、') +
-        '。要立刻清空回收站，请到「回收站 → 清空回收站」。', '');
-    } else {
-      setStat('没有需要清理的内容', 'ok');
-    }
+    setStat(done
+      ? '已清理：记录 ' + r.history + ' 条 · 分片 ' + r.parts + ' 个 · 临时文件 ' + r.tmp + ' 个 · 备份 ' + r.backups + ' 个 · 回收站 ' + r.trash + ' 个'
+      : '勾选的项目里已经没有可删除的内容了', 'ok');
     loadHistory(); loadTrash(); loadHeroCount(); loadVersion();
   } catch (e) { setStat('清理失败：' + e.message, 'err'); }
 };
 
 async function loadKnown() {
   if (DEMO) return;
-  try { const r = await api('/api/list'); knownFiles = new Map((r.files || []).map(f => [f.name + '|' + f.size, f.path])); } catch (e) {}
+  // In vault mode "already backed up" means already in the private album.
+  try { const r = await api(uploadVault ? '/api/vault' : '/api/list'); knownFiles = new Map((r.files || []).map(f => [f.name + '|' + f.size, f.path])); } catch (e) {}
 }
 async function loadUploadPolicy() {
   if (DEMO) {
@@ -1774,6 +1801,7 @@ function renderSkipHint() {
   const el = $('skipHint'); if (!el) return;
   const parts = [skipPolicy ? '已开启增量备份：U 盘上已有的照片会自动跳过' : '管理员已关闭增量备份：重复文件也会尝试上传'];
   if (slowPolicy) parts.push('低速模式已开启，上传会稍慢');
+  if (uploadVault) parts.push('本批将存入私密相册，不会出现在普通相册');
   el.textContent = parts.join(' · ');
 }
 
