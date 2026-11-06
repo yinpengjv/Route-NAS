@@ -1,0 +1,1637 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#F7F5F1">
+<title>照片备份 · 光猫 U 盘</title>
+<style>
+:root{
+  --bg:#F7F5F1;--surface:#FFFFFF;--surface2:#FAF9F6;
+  --line:#E9E5DE;--line2:#D9D5CD;
+  --ink:#1B2233;--muted:#6B7280;--faint:#9AA1AC;
+  --brand:#3F4BD8;--brand-soft:#EEF0FF;--brand-dim:#C9CEFF;
+  --accent:#E2674A;--ok:#0E9F6E;--warn:#E8A33D;--danger:#D9483B;
+  --r:18px;--r2:12px;--r3:9px;
+  --shadow:0 1px 2px rgba(27,34,51,.04),0 8px 24px rgba(27,34,51,.05);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"HarmonyOS Sans","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;-webkit-tap-highlight-color:transparent;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,h3,p{margin:0}
+button,input,select{font-family:inherit}
+button{cursor:pointer}
+.shell{max-width:640px;margin:0 auto;padding:20px 16px 10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 17px;margin-top:14px}
+.cardhead{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:600;color:var(--faint);letter-spacing:.03em}
+.mini{font-size:11.5px;color:var(--faint)}
+.hint{font-size:11.5px;color:var(--faint);line-height:1.75;margin-top:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 3px rgba(14,159,110,.13)}
+
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.brandlogo{width:38px;height:38px;flex:none;border-radius:12px;background:var(--brand);display:flex;align-items:center;justify-content:center;color:#fff}
+.brandlogo svg{width:20px;height:20px}
+.brand h1{font-size:20px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.brand .sub{font-size:11.5px;color:var(--faint);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}
+.topbtns{display:flex;align-items:center;gap:7px;flex:none}
+.iconbtn,.acctbtn{width:36px;height:36px;flex:none;border:1px solid var(--line);background:var(--surface);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--muted);box-shadow:var(--shadow)}
+.iconbtn svg{width:16px;height:16px}
+.iconbtn:active,.acctbtn:active{transform:scale(.94)}
+.acctbtn{background:var(--brand);color:#fff;border-color:var(--brand);font-size:13px;font-weight:600}
+.viewtitle{font-size:17px;font-weight:600;display:none}
+
+.sidebar{display:none}
+.sidebrand{display:flex;align-items:center;gap:11px;margin-bottom:22px}
+.sidebrand h1{font-size:17px;font-weight:600}
+.sidebrand .sub{font-size:11.5px;color:var(--faint)}
+.sidenav{display:flex;flex-direction:column;gap:6px}
+.sidenav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:1px solid transparent;background:transparent;color:var(--muted);border-radius:var(--r2);padding:11px 13px;font-size:13.5px;font-weight:500}
+.sidenav button svg{width:18px;height:18px;flex:none}
+.sidenav button.active{background:var(--brand-soft);color:var(--brand);border-color:#DDE1FF;font-weight:600}
+.adminpill{font-size:10.5px;background:#FDEDE7;color:#B54708;padding:2px 7px;border-radius:999px;margin-left:auto;font-weight:600}
+.sidecard{margin-top:22px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:13px 14px;box-shadow:var(--shadow)}
+.sideacct{margin-top:14px;width:100%;display:flex;align-items:center;gap:9px;background:transparent;border:0;color:var(--muted);font-size:12px;padding:6px 2px;text-align:left}
+.sideacct b{color:var(--ink);font-weight:600}
+
+.tabbar{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-around;background:rgba(255,255,255,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:8px 16px calc(8px + env(safe-area-inset-bottom));z-index:20}
+.tabbtn{flex:1;border:0;background:transparent;color:var(--faint);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:500;padding:4px}
+.tabbtn.active{color:var(--brand);font-weight:600}
+.tabbtn svg{width:21px;height:21px}
+.tabfab{width:48px;height:48px;flex:none;border:0;border-radius:50%;background:var(--brand);color:#fff;font-size:26px;font-weight:400;line-height:1;margin:-22px 8px 0;box-shadow:0 6px 18px rgba(63,75,216,.32);display:flex;align-items:center;justify-content:center}
+.tabfab:active{transform:scale(.94)}
+
+.herocard{position:relative;background:var(--brand);border-radius:var(--r);padding:17px 18px 15px;color:#fff;box-shadow:0 8px 24px rgba(63,75,216,.18);overflow:hidden}
+.herotop{display:flex;justify-content:space-between;gap:12px}
+.herolabel{font-size:11.5px;color:var(--brand-dim)}
+.heroval{font-size:26px;font-weight:600;letter-spacing:-.02em;margin-top:2px;line-height:1.2}
+.heroval.sm{font-size:19px}
+.heroright{text-align:right}
+.herobar{height:6px;background:rgba(255,255,255,.24);border-radius:3px;overflow:hidden;margin-top:14px}
+.herobar i{display:block;height:100%;width:0;background:#fff;border-radius:3px;transition:width .5s}
+.herofoot{font-size:11.5px;color:var(--brand-dim);margin-top:9px}
+.sysrow{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:11px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;box-shadow:var(--shadow)}
+.sysrow .lbl{font-size:12.5px;font-weight:600;flex:none}
+.sysvals{flex:1;text-align:right;font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chev{color:var(--faint);font-size:15px;transition:transform .2s}
+.sysrow.open .chev{transform:rotate(90deg)}
+.sysdetail{margin-top:8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:14px 15px;box-shadow:var(--shadow)}
+.statgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 20px}
+.stat label{font-size:11px;color:var(--faint)}
+.stat .v{font-size:14.5px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.bar{height:5px;background:#EDEAE4;border-radius:3px;overflow:hidden;margin-top:7px}
+.bar i{display:block;height:100%;width:0;background:var(--brand);border-radius:3px;transition:width .4s}
+.bar.warn i{background:var(--warn)}
+.bar.danger i{background:var(--danger)}
+.statfoot{margin-top:13px;padding-top:11px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;font-size:11.5px;color:var(--muted)}
+.acctstrip{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:10px 13px;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow)}
+.acctstrip .txt{flex:1;min-width:0;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linkbtn{border:0;background:transparent;color:var(--brand);padding:4px 6px;font-size:12px;font-weight:600}
+.rolebadge{font-size:10.5px;padding:2px 8px;border-radius:999px;background:var(--brand-soft);color:var(--brand);margin-left:5px;font-weight:600}
+.rolebadge.admin{background:#FDEDE7;color:#B54708}
+
+.drop{border:1.5px dashed var(--line2);border-radius:var(--r);background:var(--surface);padding:26px 18px;text-align:center;box-shadow:var(--shadow);margin-top:14px}
+.dropicon{width:50px;height:50px;margin:0 auto 12px;border-radius:16px;background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;justify-content:center}
+.dropicon svg{width:24px;height:24px}
+.droptitle{font-size:15px;font-weight:600}
+.dropsub{font-size:11.5px;color:var(--faint);margin-top:4px}
+.primary{width:100%;margin-top:16px;padding:12px;font-size:14.5px;font-weight:600;border:1px solid var(--brand);background:var(--brand);color:#fff;border-radius:var(--r2)}
+button.ghost{background:var(--surface);color:var(--brand);border-color:var(--line2)}
+button:disabled{opacity:.42;cursor:default}
+button:active:not(:disabled){transform:translateY(1px)}
+.actions{display:flex;gap:8px;margin-top:10px}
+.actions button{flex:1;border:1px solid var(--line2);background:var(--surface);color:var(--muted);border-radius:var(--r3);padding:9px 10px;font-size:12.5px;font-weight:500}
+.actions button.main{color:var(--brand);border-color:#DDE1FF;background:var(--brand-soft);font-weight:600}
+.checkline{display:flex;align-items:center;justify-content:center;gap:7px;font-size:11.5px;color:var(--muted);margin-top:13px;cursor:pointer;flex-wrap:wrap}
+input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand)}
+.resumebar{margin-top:12px;background:#FFF6E8;border:1px solid #F3DCB4;border-radius:var(--r2);padding:11px 13px;font-size:12px;color:#8A5A12;display:flex;gap:9px;align-items:center}
+.resumebar button{margin-left:auto;border:0;background:transparent;color:#8A5A12;font-size:11.5px;font-weight:600;text-decoration:underline;flex:none}
+.queuestats{font-size:11.5px;color:var(--faint);margin-top:14px}
+.queue{margin-top:8px}
+.qitem{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:11px 12px;margin-top:8px;box-shadow:var(--shadow)}
+.qitem.dup{opacity:.72}
+.qname{font-size:13px;word-break:break-all;font-weight:500}
+.qmeta{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--faint);margin-top:3px}
+.qbar{height:5px;background:#EDEAE4;border-radius:3px;overflow:hidden;margin-top:8px}
+.qbar i{display:block;height:100%;width:0;background:var(--brand);border-radius:3px;transition:width .15s}
+.qitem.done .qbar i{background:var(--ok)}
+.qitem.fail .qbar i{background:var(--danger)}
+.state.ok{color:var(--ok)}
+.state.err{color:var(--danger)}
+.msg{font-size:12.5px;margin-top:12px;min-height:18px}
+.msg.err{color:var(--danger)}
+.msg.ok{color:var(--ok)}
+
+.filterbar{margin-top:4px}
+.frow{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.searchbox{display:flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:0 11px;height:34px;min-width:150px;flex:1;box-shadow:var(--shadow)}
+.searchbox svg{width:14px;height:14px;flex:none;color:var(--faint)}
+.searchbox input,.histfilters input{border:0;outline:0;background:transparent;color:var(--ink);font-size:12.5px;width:100%;min-width:0}
+.chips{display:flex;gap:6px}
+.chip{border:1px solid var(--line2);background:var(--surface);color:var(--muted);border-radius:999px;padding:6px 13px;font-size:12px;font-weight:500;white-space:nowrap}
+.chip.active{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.sel{border:1px solid var(--line2);background:var(--surface);color:var(--muted);border-radius:var(--r2);height:34px;padding:0 8px;font-size:12px;max-width:118px}
+.months{display:flex;gap:6px;overflow-x:auto;padding:11px 0 2px;scrollbar-width:none}
+.months::-webkit-scrollbar{display:none}
+.month{flex:none;border:1px solid var(--line2);background:var(--surface);color:var(--muted);border-radius:999px;padding:5px 12px;font-size:11.5px;white-space:nowrap}
+.month.active{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.filtersum{margin-top:10px;background:var(--brand-soft);border-radius:var(--r2);padding:9px 12px;display:flex;align-items:center;gap:10px;font-size:11.5px;font-weight:600;color:var(--brand)}
+.filtersum span{flex:1;min-width:0}
+.filtersum button{border:0;background:var(--surface);color:var(--brand);border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:600;flex:none}
+.group{margin-top:18px}
+.group h3{position:sticky;top:0;background:var(--bg);font-size:12.5px;font-weight:600;color:var(--muted);margin:0;padding:8px 0 9px;z-index:2}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cell{position:relative;aspect-ratio:1;border-radius:var(--r3);overflow:hidden;background:#E9E5DE;cursor:pointer}
+.cell img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}
+.cell video.vthumb{width:100%;height:100%;object-fit:cover;display:block;background:#E4E9F0}
+.cell:active img{transform:scale(.96)}
+.cell.videoplaceholder{background:#E4E9F0}
+.cell .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9AA8BC}
+.cell .ph svg{width:26px;height:26px}
+.cell .vt{position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:rgba(27,34,51,.62);display:flex;align-items:center;justify-content:center}
+.cell .vt svg{width:10px;height:10px;fill:#fff}
+.cell .badge{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10.5px;color:var(--muted);background:#EFF1F5;padding:6px}
+.selcheck{position:absolute;right:7px;top:7px;width:21px;height:21px;border-radius:50%;border:2px solid #fff;background:rgba(27,34,51,.34);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;z-index:2}
+.cell.selected .selcheck{background:var(--brand)}
+.cell.selected img{opacity:.66}
+.empty{text-align:center;padding:44px 12px;color:var(--faint);font-size:12.5px}
+.emptyicon{width:56px;height:56px;margin:0 auto 12px;border-radius:18px;background:#EDEAE4;display:flex;align-items:center;justify-content:center;color:#B0AEAA}
+.emptyicon svg{width:28px;height:28px}
+.empty .clearlink{display:inline-block;margin-top:10px;color:var(--brand);font-weight:600;cursor:pointer}
+.selbar{position:sticky;bottom:calc(78px + env(safe-area-inset-bottom));display:flex;gap:7px;align-items:center;background:var(--ink);border-radius:var(--r2);box-shadow:0 8px 24px rgba(27,34,51,.22);padding:9px 12px;margin-top:14px;font-size:12px;color:#fff;z-index:10}
+.selbar span{flex:1}
+.selbar button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:var(--r3);padding:6px 11px;font-size:11.5px;font-weight:600}
+.selbar #selDelete{background:var(--danger);color:#fff}
+
+.managehead{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.managehead h2{font-size:18px;font-weight:600}
+.managehead button{border:1px solid var(--line2);background:var(--surface);color:var(--muted);border-radius:999px;padding:6px 12px;font-size:12px}
+.mtabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+.mtabs::-webkit-scrollbar{display:none}
+.mtab{flex:none;border:1px solid var(--line2);background:var(--surface);color:var(--muted);border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.mtab.active{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.uprow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.upbtn{border:1px solid var(--line2);background:var(--surface);color:var(--brand);border-radius:var(--r3);padding:9px 13px;font-size:12.5px;font-weight:600}
+.upbtn.danger{color:var(--danger)}
+.upbar{height:6px;background:#EDEAE4;border-radius:3px;overflow:hidden;margin-top:12px}
+.upbar i{display:block;height:100%;width:0;background:var(--brand);border-radius:3px;transition:width .2s}
+.upstat{font-size:12.5px;color:var(--muted);margin-top:10px;min-height:18px;line-height:1.6}
+.upstat.err{color:var(--danger)}
+.upstat.ok{color:var(--ok)}
+.verpill{font-size:11px;background:var(--brand-soft);color:var(--brand);padding:3px 9px;border-radius:999px;font-weight:600}
+.histfilters{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.histfilters .searchbox{flex:1;min-width:130px}
+.histlist{margin-top:12px;max-height:460px;overflow-y:auto}
+.hitem{display:flex;gap:11px;align-items:center;background:var(--surface2);border:1px solid var(--line);border-radius:var(--r2);padding:9px 11px;margin-top:8px;cursor:pointer}
+.hitem:active{background:var(--brand-soft)}
+.hthumb{width:44px;height:44px;flex:none;border-radius:9px;background:#E9E5DE;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:10px;font-weight:600}
+.hthumb img{width:100%;height:100%;object-fit:cover}
+.hbody{flex:1;min-width:0}
+.hn{font-size:12.5px;font-weight:600;word-break:break-all;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h2{font-size:11px;color:var(--faint);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbadge{font-size:10.5px;padding:3px 8px;border-radius:999px;background:#E1F5EE;color:var(--ok);font-weight:600;flex:none}
+.hbadge.trashed{background:#FFF1E8;color:#B54708}
+.hbadge.missing{background:#F1EFEA;color:var(--faint)}
+.hbadge.fail{background:#FCEBEB;color:var(--danger)}
+.hprev{font-size:11.5px;color:var(--brand);font-weight:600;flex:none}
+.trashgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.titem{border:1px solid var(--line);border-radius:var(--r2);overflow:hidden;background:var(--surface)}
+.tthumb{aspect-ratio:1;background:#E9E5DE;position:relative}
+.tthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.tname{font-size:10.5px;padding:7px 8px 3px;word-break:break-all;line-height:1.35;max-height:32px;overflow:hidden}
+.tacts{display:flex;gap:5px;padding:5px 8px 8px}
+.tacts button{flex:1;border:1px solid var(--line2);background:var(--surface);border-radius:7px;padding:5px 2px;font-size:10.5px;font-weight:600;color:var(--brand)}
+.tacts button.del{color:var(--danger)}
+
+#viewer{position:fixed;inset:0;background:#14161A;z-index:50;display:flex;flex-direction:column;color:#fff}
+.vhead{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;background:rgba(255,255,255,.05);flex:none}
+.vhead .vn{flex:1;min-width:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#E4E7EC}
+.vhead .vc{font-size:11.5px;color:#98A2B3}
+.vbtn{border:0;background:rgba(255,255,255,.12);color:#fff;padding:7px 11px;border-radius:9px;font-size:12.5px;text-decoration:none;cursor:pointer}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden;touch-action:none}
+#stage img,#stage video{max-width:100%;max-height:100%;object-fit:contain}
+#stage .zoomable{transition:transform .18s ease;transform-origin:center center;cursor:zoom-in;-webkit-user-drag:none}
+#stage .zoomable.grabbing{transition:none}
+.unsupported-big{color:#C0C6D0;font-size:13.5px;text-align:center;padding:24px;line-height:1.8}
+.vinfocard{flex:none;margin:0 14px 8px;background:#22262E;border-radius:var(--r2);padding:10px 13px;text-align:center;font-size:11.5px;color:#E4E7EC;line-height:1.75;white-space:pre-line;cursor:pointer}
+.vinfocard .sub{color:#98A2B3}
+.vfoot{display:flex;align-items:center;justify-content:center;gap:14px;padding:8px 14px calc(16px + env(safe-area-inset-bottom));flex:none}
+.vfoot .vbtn{width:54px;height:36px;font-size:18px;padding:0}
+.vfoot .vbtn.wide{width:auto;padding:0 15px;font-size:12.5px}
+
+#loginView{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:22px;background:var(--bg)}
+.loginwrap{width:100%;max-width:390px}
+.loginart{height:172px;background:#F0EDE6;border-radius:var(--r) var(--r) 0 0;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.loginart svg{width:170px;height:120px}
+.logincard{background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 var(--r) var(--r);padding:24px 24px 22px;box-shadow:var(--shadow)}
+.logincard h2{font-size:19px;font-weight:600}
+.logincard p{font-size:12px;color:var(--faint);margin:4px 0 18px}
+.field{margin-bottom:11px}
+.field label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:6px;font-weight:500}
+.field input{width:100%;padding:11px 12px;border:1px solid var(--line2);border-radius:var(--r2);font-size:14px;background:var(--surface2);color:var(--ink);outline:0}
+.field input:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.loginbtn{width:100%;margin-top:8px;padding:12px;font-size:14.5px;font-weight:600;border:0;background:var(--brand);color:#fff;border-radius:var(--r2)}
+.loginerr{font-size:12px;color:var(--danger);min-height:18px;margin-top:10px}
+.loginfoot{text-align:center;font-size:11.5px;color:var(--faint);margin-top:16px;line-height:1.8}
+
+.acctmenu{position:absolute;right:16px;top:64px;width:210px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);box-shadow:0 12px 32px rgba(27,34,51,.16);z-index:40;padding:8px}
+.amhead{font-size:12.5px;font-weight:600;padding:8px 9px 10px;border-bottom:1px solid var(--line)}
+.acctmenu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);border-radius:8px;padding:9px;font-size:12.5px}
+.acctmenu button:hover{background:var(--brand-soft);color:var(--brand)}
+#modal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:22px}
+.modalbg{position:absolute;inset:0;background:rgba(27,34,51,.42)}
+.modalbox{position:relative;background:var(--surface);border-radius:var(--r);padding:22px;width:100%;max-width:360px;box-shadow:0 20px 60px rgba(27,34,51,.28)}
+.modalbox h3{font-size:16px;font-weight:600}
+.modalbox p{font-size:12.5px;color:var(--muted);line-height:1.7;margin-top:8px;white-space:pre-line}
+.modalbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;justify-content:flex-end}
+.modalbtns button{border:1px solid var(--line2);background:var(--surface);color:var(--muted);border-radius:var(--r3);padding:9px 14px;font-size:12.5px;font-weight:600}
+.modalbtns button.primary2{background:var(--brand);border-color:var(--brand);color:#fff}
+.modalbtns button.danger2{background:var(--danger);border-color:var(--danger);color:#fff}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:12.5px;z-index:70;max-width:86%;text-align:center;box-shadow:0 8px 24px rgba(27,34,51,.22)}
+
+.setgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:14px}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 13px;background:var(--surface2);border:1px solid var(--line);border-radius:var(--r2)}
+.setlabel{font-size:12.5px;font-weight:600}
+.setdiv{height:1px;background:var(--line);margin:14px 0}
+.setchecks{display:flex;flex-direction:column;gap:9px;margin-top:14px;font-size:12px;color:var(--muted)}
+.setchecks label{display:flex;align-items:flex-start;gap:8px;line-height:1.5}
+@media(max-width:640px){.setgrid{grid-template-columns:1fr}}
+body.desktop{padding-bottom:24px}
+body.desktop .shell{max-width:1000px}
+body.desktop .tabbar{display:none}
+body.desktop .brand{display:none}
+body.desktop .viewtitle{display:block}
+body.desktop .topbar{margin-bottom:18px}
+body.desktop .sidebar{display:block}
+body.desktop .trashgrid{grid-template-columns:repeat(5,1fr)}
+body.desktop .grid{grid-template-columns:repeat(5,1fr);gap:8px}
+body.desktop .selbar{bottom:16px}
+@media(min-width:980px){
+  body.desktop .shell{max-width:1240px;display:grid;grid-template-columns:280px minmax(0,1fr);gap:26px;padding:28px 28px 40px;align-items:start}
+  body.desktop .sidebar{position:sticky;top:24px}
+  body.desktop .grid{grid-template-columns:repeat(6,1fr)}
+  body.desktop .trashgrid{grid-template-columns:repeat(6,1fr)}
+  body.desktop .statgrid{grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:560px){.frow .sel{max-width:100px}.brand .sub{max-width:150px}.brand h1{font-size:18px}}
+</style>
+</head>
+<body>
+
+<div id="loginView" hidden>
+  <div class="loginwrap">
+    <div class="loginart">
+      <svg viewBox="0 0 170 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="12" y="10" width="146" height="100" rx="14" fill="#FFFFFF" stroke="#E2DED6" stroke-width="1"/>
+        <circle cx="126" cy="38" r="15" fill="#E8A33D"/>
+        <path d="M12 92l40-36 26 24 30-30 50 42v18H12z" fill="#C9D8CE"/>
+        <path d="M12 102l52-30 28 20 24-16 42 26v8H12z" fill="#8FAF9E"/>
+        <rect x="72" y="0" width="26" height="26" rx="8" fill="#3F4BD8"/>
+        <rect x="79" y="7" width="9" height="8" rx="2" stroke="#FFFFFF" stroke-width="1.2"/>
+        <rect x="89" y="9" width="5" height="11" rx="1.5" stroke="#FFFFFF" stroke-width="1.2"/>
+      </svg>
+    </div>
+    <div class="logincard">
+      <h2>照片备份</h2>
+      <p>登录以访问光猫 U 盘里的照片和视频</p>
+      <form id="loginForm">
+        <div class="field"><label for="loginUser">账号</label><input id="loginUser" autocomplete="username" placeholder="user 或 admin"></div>
+        <div class="field"><label for="loginPass">密码</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="请输入密码"></div>
+        <button class="loginbtn" type="submit" id="loginSubmit">登录</button>
+      </form>
+      <div class="loginerr" id="loginErr"></div>
+      <div class="hint">仅在家庭局域网使用。登录状态保留 7 天，可在主界面退出。</div>
+    </div>
+    <div class="loginfoot" id="loginVer">光猫 U 盘 · 局域网私有存储</div>
+  </div>
+</div>
+
+<div id="appView" hidden>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="sidebrand">
+      <div class="brandlogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m5 18 5-5 4 4 3-3 3 3"/></svg></div>
+      <div><h1>照片备份</h1><div class="sub">局域网私有存储</div></div>
+    </div>
+    <nav class="sidenav">
+      <button data-view="upload" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>上传</button>
+      <button data-view="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>相册</button>
+      <button data-view="manage" id="sideManage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-2.8 2.8-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.3h-4v-.3a1.6 1.6 0 0 0-2.7-1.1l-.1.1-2.8-2.8.1-.1A1.6 1.6 0 0 0 3.6 15H3.3v-4h.3a1.6 1.6 0 0 0 1.1-2.7l-.1-.1 2.8-2.8.1.1A1.6 1.6 0 0 0 10.2 4.4V4.1h4v.3a1.6 1.6 0 0 0 2.7 1.1l.1-.1 2.8 2.8-.1.1A1.6 1.6 0 0 0 20.6 11h.3v4h-.3a1.6 1.6 0 0 0-1.2.9z"/></svg>管理<span class="adminpill">admin</span></button>
+    </nav>
+    <div class="sidecard">
+      <div class="mini">U 盘可用</div>
+      <div style="font-size:17px;font-weight:600;margin-top:3px" id="sideFree">—</div>
+      <div class="bar" id="sideBarWrap"><i id="sideBar"></i></div>
+    </div>
+    <button class="sideacct" id="sideAcctBtn"><span class="dot"></span><b id="sideAcct">—</b><span style="margin-left:auto;color:var(--brand);font-weight:600">退出</span></button>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brandlogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m5 18 5-5 4 4 3-3 3 3"/></svg></div>
+        <div><h1>照片备份</h1><div class="sub" id="headSub">光猫 U 盘 · 局域网私有存储</div></div>
+      </div>
+      <h2 class="viewtitle" id="viewTitle">上传照片</h2>
+      <div class="topbtns">
+        <button class="iconbtn" id="layoutBtn" title="切换布局"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="2" y="4" width="13" height="10" rx="1.5"/><path d="M6 18h5"/><rect x="16" y="10" width="6" height="10" rx="1.5"/></svg></button>
+        <button class="iconbtn" id="refreshTop" title="刷新状态"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+        <button class="acctbtn" id="acctBtn" title="账户">A</button>
+      </div>
+    </header>
+
+    <div class="acctmenu" id="acctMenu" hidden>
+      <div class="amhead"><span id="amUser">—</span><span class="rolebadge" id="amRole"></span></div>
+      <button id="amManage">管理面板</button>
+      <button id="amLogout">退出登录</button>
+    </div>
+
+    <div class="view" id="viewUpload">
+      <section class="herocard">
+        <div class="herotop">
+          <div><div class="herolabel">已备份</div><div class="heroval" id="heroCount">— 项</div></div>
+          <div class="heroright"><div class="herolabel">可用空间</div><div class="heroval sm" id="heroFree">—</div></div>
+        </div>
+        <div class="herobar"><i id="heroBar"></i></div>
+        <div class="herofoot" id="heroFoot">正在读取 U 盘状态…</div>
+      </section>
+      <div class="sysrow" id="sysRow"><span class="dot"></span><span class="lbl">设备状态</span><span class="sysvals" id="sysBrief">读取中…</span><span class="chev">›</span></div>
+      <div class="sysdetail" id="sysDetail" hidden>
+        <div class="statgrid">
+          <div class="stat"><label>U 盘容量</label><div class="v" id="diskTxt">—</div><div class="bar" id="diskBarWrap"><i id="diskBar"></i></div></div>
+          <div class="stat"><label>内存</label><div class="v" id="memTxt">—</div><div class="bar" id="memBarWrap"><i id="memBar"></i></div></div>
+          <div class="stat"><label>CPU</label><div class="v" id="cpuTxt">—</div><div class="bar" id="cpuBarWrap"><i id="cpuBar"></i></div></div>
+          <div class="stat"><label>系统负载</label><div class="v" id="loadTxt">—</div><div class="bar" id="loadBarWrap"><i id="loadBar"></i></div></div>
+        </div>
+        <div class="statfoot"><span id="upTxt"></span><span id="diskLine"></span></div>
+      </div>
+      <div class="acctstrip"><span class="dot"></span><span class="txt" id="accountText"></span><button class="linkbtn" id="logoutBtn">退出</button></div>
+
+      <section class="drop" id="dropZone">
+        <div class="dropicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div>
+        <div class="droptitle">拖入或选择照片和视频</div>
+        <div class="dropsub">可一次选多张 · 按拍摄日期归档</div>
+        <input type="file" id="picker" multiple accept="image/*,video/*" style="display:none">
+        <button class="primary" id="pick">选择照片和视频</button>
+        <div class="actions">
+          <button class="main" id="start" disabled>开始上传</button>
+          <button id="stop" disabled>暂停</button>
+          <button id="clear">清空</button>
+        </div>
+        <div class="hint" id="skipHint" style="text-align:center;margin-top:6px"></div>
+      </section>
+      <div class="resumebar" id="resumeBar" hidden><span>↻</span><span id="resumeText"></span><button id="resumeClear">知道了</button></div>
+      <div class="queuestats" id="queueStats"></div>
+      <div class="queue" id="list"></div>
+      <div class="msg" id="msg"></div>
+      <div class="hint">上传时请保持页面在前台、不要锁屏；完成后等几秒再断电或拔 U 盘。单个文件超过 4GB 会被拒绝（U 盘为 FAT32）。</div>
+    </div>
+
+    <div class="view" id="viewGallery" hidden>
+      <div class="filterbar">
+        <div class="frow">
+          <div class="searchbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="searchInput" placeholder="搜索文件名"></div>
+          <div class="chips" id="typeChips">
+            <button class="chip active" data-filter="all">全部</button>
+            <button class="chip" data-filter="image">照片</button>
+            <button class="chip" data-filter="video">视频</button>
+          </div>
+          <select class="sel" id="sortSel"><option value="newest">拍摄时间 ↓</option><option value="oldest">拍摄时间 ↑</option><option value="largest">文件从大到小</option><option value="name">文件名</option></select>
+          <select class="sel" id="densitySel"><option value="0">自动列数</option><option value="3">3 列</option><option value="4">4 列</option><option value="5">5 列</option><option value="6">6 列</option></select>
+          <button class="chip" id="selectMode">多选</button>
+          <button class="chip" id="refreshGal">刷新</button>
+        </div>
+        <div class="months" id="months" hidden></div>
+        <div class="filtersum" id="filterSummary" hidden><span id="filterText"></span><button id="clearFilters">清除筛选</button></div>
+        <div class="mini" id="galCount" style="margin-top:10px"></div>
+      </div>
+      <div id="gallery"></div>
+      <div class="selbar" id="selBar" hidden>
+        <span id="selCount">已选 0 项</span>
+        <button id="selAll">全选</button><button id="selCancel">取消</button><button id="selDelete">删除选中</button>
+      </div>
+      <div class="hint">缩略图由手机浏览器渲染，光猫不做转码。视频点开查看器才加载，避免同时读取多个大文件。HEIC、MKV、AVI 等格式可能无法在线预览，可下载原文件。</div>
+    </div>
+
+    <div class="view" id="viewManage" hidden>
+      <div class="managehead"><button id="manageBack">‹ 返回</button><h2>管理</h2></div>
+      <div class="mtabs" id="manageTabs">
+        <button class="mtab active" data-mtab="device">设备</button>
+        <button class="mtab" data-mtab="update">程序更新</button>
+        <button class="mtab" data-mtab="history">上传记录</button>
+        <button class="mtab" data-mtab="trash">回收站</button>
+        <button class="mtab" data-mtab="settings">设置</button>
+      </div>
+      <section class="card" id="mDevice">
+        <div class="cardhead"><span>设备状态 · 实时读取</span><button class="linkbtn" id="devRefresh">刷新</button></div>
+        <div class="statgrid" style="margin-top:14px">
+          <div class="stat"><label>U 盘容量</label><div class="v" id="d2Disk">—</div><div class="bar" id="d2DiskWrap"><i id="d2DiskBar"></i></div></div>
+          <div class="stat"><label>内存</label><div class="v" id="d2Mem">—</div><div class="bar" id="d2MemWrap"><i id="d2MemBar"></i></div></div>
+          <div class="stat"><label>CPU</label><div class="v" id="d2Cpu">—</div><div class="bar" id="d2CpuWrap"><i id="d2CpuBar"></i></div></div>
+          <div class="stat"><label>系统负载</label><div class="v" id="d2Load">—</div><div class="bar" id="d2LoadWrap"><i id="d2LoadBar"></i></div></div>
+        </div>
+        <div class="statfoot"><span id="d2Up"></span><span id="d2Total"></span></div>
+        <div class="hint">上传或看大图时 CPU 会升高属正常现象。服务已以降低优先级运行，并限制同时传输数量；若仍担心，可由管理员在「设置」里开启低速模式或调低限速。</div>
+      </section>
+      <section class="card" id="mUpdate" hidden>
+        <div class="cardhead"><span>程序更新 · 仅管理员</span><span class="verpill" id="verTag">—</span></div>
+        <div class="hint" style="margin-top:10px">上传新的 photobak 二进制即可替换，不用拔 U 盘。系统会校验架构并先试运行，确认能跑才替换；旧版自动备份，可随时回滚。</div>
+        <div class="uprow">
+          <input type="file" id="updateFile" style="display:none">
+          <button class="upbtn" id="updatePick">选择新程序</button>
+          <button class="upbtn" id="updateGo" disabled>上传并替换</button>
+          <button class="upbtn" id="restartGo">重启服务</button>
+          <button class="upbtn danger" id="rollbackGo" disabled>恢复上一版</button>
+        </div>
+        <div class="upbar"><i id="upBar"></i></div>
+        <div class="upstat" id="upStat"></div>
+        <div class="hint">替换后必须点「重启服务」才生效；服务退出后由守护脚本在约 1 分钟内自动拉起。</div>
+      </section>
+      <section class="card" id="mHistory" hidden>
+        <div class="cardhead"><span>上传记录 · 仅管理员</span><span style="display:flex;gap:6px"><button class="upbtn" id="histClear">清理</button><button class="upbtn" id="refreshHistory">刷新</button></span></div>
+        <div class="histfilters">
+          <select class="sel" id="histUser"><option value="all">全部账号</option><option value="user">user</option><option value="admin">admin</option></select>
+          <select class="sel" id="histType"><option value="all">全部类型</option><option value="image">照片</option><option value="video">视频</option></select>
+          <div class="searchbox"><input id="histSearch" placeholder="搜索文件名"></div>
+          <span class="mini" id="histTotal"></span>
+        </div>
+        <div class="histlist" id="histList"></div>
+        <div class="hint">点击任意记录直接打开全屏查看器。清理记录只删除日志，不会删除 U 盘上的照片；文件移入回收站后仍可预览。</div>
+      </section>
+      <section class="card" id="mTrash" hidden>
+        <div class="cardhead"><span>回收站 · 仅管理员</span><span style="display:flex;gap:6px"><button class="upbtn danger" id="trashEmpty">清空回收站</button><button class="upbtn" id="trashRefresh">刷新</button></span></div>
+        <div class="hint" style="margin-top:10px">删除的照片先移到这里，可随时恢复；彻底删除或清空后不可找回。上传记录里的预览图在回收站期间仍然可用。</div>
+        <div class="trashgrid" id="trashGrid"></div>
+      </section>
+      <section class="card" id="mSettings" hidden>
+        <div class="cardhead"><span>全局设置 · 仅管理员</span><span class="verpill">保存在 U 盘</span></div>
+        <div class="hint" style="margin-top:10px">限速对所有设备生效，0 表示不限速。光猫是单核 ARM，建议设为 1–2 MB/s，可明显降低上传与看大图时的 CPU 峰值；视频拖动进度条仍然可用。</div>
+        <div class="setgrid">
+          <div class="setrow">
+            <div><div class="setlabel">上传限速</div><div class="mini">影响手机上传照片 / 视频</div></div>
+            <select class="sel" id="setUpload"><option value="0">不限速</option><option value="256">256 KB/s</option><option value="512">512 KB/s</option><option value="1024">1 MB/s</option><option value="2048">2 MB/s</option><option value="4096">4 MB/s</option><option value="8192">8 MB/s</option><option value="10240">10 MB/s</option></select>
+          </div>
+          <div class="setrow">
+            <div><div class="setlabel">下载限速</div><div class="mini">影响相册预览、大图与下载</div></div>
+            <select class="sel" id="setDownload"><option value="0">不限速</option><option value="256">256 KB/s</option><option value="512">512 KB/s</option><option value="1024">1 MB/s</option><option value="2048">2 MB/s</option><option value="4096">4 MB/s</option><option value="8192">8 MB/s</option><option value="10240">10 MB/s</option></select>
+          </div>
+        </div>
+        <div class="setdiv"></div>
+        <div class="setrow">
+          <div><div class="setlabel">跳过已备份（增量备份）</div><div class="mini">按「文件名 + 大小」跳过 U 盘上已有文件，省流量与光猫 CPU；对所有设备生效</div></div>
+          <label class="checkline" style="margin:0"><input type="checkbox" id="setSkipExisting"> 启用</label>
+        </div>
+        <div class="setdiv"></div>
+        <div class="setrow">
+          <div><div class="setlabel">低速模式</div><div class="mini">上传时每 2MB 分片间停 150ms，进一步压低光猫 CPU 峰值；所有设备生效</div></div>
+          <label class="checkline" style="margin:0"><input type="checkbox" id="setSlowMode"> 启用</label>
+        </div>
+        <div class="setdiv"></div>
+        <div class="setrow">
+          <div><div class="setlabel">重建缩略图</div><div class="mini">为老照片与视频在本机浏览器生成预览图，一次即可；不占用光猫 CPU</div></div>
+          <button class="upbtn" id="rebuildThumbs">开始重建</button>
+        </div>
+        <div class="setdiv"></div>
+        <div class="setrow">
+          <div><div class="setlabel">定时自动清理</div><div class="mini">开启后每天自动检查一次</div></div>
+          <label class="checkline" style="margin:0"><input type="checkbox" id="setCleanEnabled"> 启用</label>
+        </div>
+        <div id="cleanOpts" hidden>
+        <div class="setrow" style="margin-top:10px">
+          <div><div class="setlabel">清理周期</div><div class="mini">每隔多少天自动执行一次（1–30 天）</div></div>
+          <select class="sel" id="setInterval"><option value="1">每 1 天</option><option value="2">每 2 天</option><option value="3">每 3 天</option><option value="7">每 7 天</option><option value="14">每 14 天</option><option value="30">每 30 天</option></select>
+        </div>
+        <div class="setrow" style="margin-top:10px">
+          <div><div class="setlabel">文件保留天数</div><div class="mini">超过天数的记录与残留文件才被清理</div></div>
+          <select class="sel" id="setCleanDays"><option value="7">7 天</option><option value="14">14 天</option><option value="30">30 天</option><option value="60">60 天</option><option value="90">90 天</option><option value="180">180 天</option><option value="365">365 天</option></select>
+        </div>
+        <div class="mini" style="margin-top:14px;font-weight:600;color:var(--muted)">清理项目（可单独开关）</div>
+        <div class="setchecks">
+          <label><input type="checkbox" id="setCleanHistory"> 过期的上传记录行</label>
+          <label><input type="checkbox" id="setCleanParts"> 中断上传留下的 .part 残留分片</label>
+          <label><input type="checkbox" id="setCleanTmp"> 超期的 .new / .tmp 临时文件</label>
+          <label><input type="checkbox" id="setCleanBackups"> 旧程序备份 .bak（清理后将无法回滚版本）</label>
+          <label><input type="checkbox" id="setCleanTrash"> 回收站中超期文件（不可恢复，默认关闭）</label>
+        </div>
+        </div>
+        <div class="uprow"><button class="upbtn" id="setSave">保存设置</button><button class="upbtn" id="cleanNow">立即清理</button></div>
+        <div class="upstat" id="setStat"></div>
+        <div class="hint">总开关、周期与各项目开关都保存在 U 盘，改完立即生效，无需重启服务。程序备份与回收站默认不清理，避免误删还能恢复的数据；「立即清理」不受周期限制，随时可手动执行。</div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tabbtn active" data-view="upload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span>上传</span></button>
+  <button class="tabfab" id="quickPick" title="快速选图">+</button>
+  <button class="tabbtn" data-view="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>相册</span></button>
+</nav>
+</div>
+
+<div id="viewer" hidden>
+  <div class="vhead">
+    <button class="vbtn" id="vClose">关闭</button>
+    <span class="vn" id="vName"></span>
+    <span class="vc" id="vCount"></span>
+    <a class="vbtn" id="vDownload" download>下载</a>
+  </div>
+  <div id="stage"></div>
+  <div class="vinfocard" id="vInfo"></div>
+  <div class="vfoot">
+    <button class="vbtn" id="vPrev">‹</button>
+    <button class="vbtn wide" id="vZoom">放大</button>
+    <button class="vbtn" id="vNext">›</button>
+  </div>
+</div>
+
+<div id="modal" hidden><div class="modalbg" id="modalBg"></div><div class="modalbox"><h3 id="modalTitle"></h3><p id="modalText"></p><div class="modalbtns" id="modalBtns"></div></div></div>
+<div id="toast" hidden></div>
+
+<script>
+const CHUNK = 2 * 1024 * 1024;
+const DEMO = location.protocol === 'file:' || location.pathname.indexOf('/static-html/') === 0;
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let token = localStorage.getItem('pb_session') || '';
+let currentUser = localStorage.getItem('pb_user') || '';
+let currentRole = localStorage.getItem('pb_role') || '';
+if (DEMO) { token = 'demo'; currentUser = 'admin'; currentRole = 'admin'; }
+let currentView = 'upload', currentMTab = 'device';
+let queue = [], running = false, stopped = false, wakeLock = null;
+let skipPolicy = true;  // admin-configured: skip files already on the stick
+let slowPolicy = false; // admin-configured: pause 150ms between upload chunks
+let rebuilding = false;
+let galleryFiles = [], galleryFilter = 'all', monthFilter = 'all', searchText = '', sortMode = 'newest', density = 0;
+let knownFiles = new Map(), selectMode = false, selected = new Set();
+let historyItems = [], trashItems = [], viewerIndex = -1, viewerSource = null;
+let zoom = 1, panX = 0, panY = 0, infoExpanded = false, infoExtra = '', gesture = null;
+let imgObserver = null, imgLoading = 0, imgPending = [], imgPaused = false;
+let lastSys = null;
+
+function fmt(n) {
+  if (!n && n !== 0) return '-';
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+  return (n / 1073741824).toFixed(2) + ' GB';
+}
+function uptimeText(s) {
+  if (!s) return '';
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return '已运行 ' + (d ? d + ' 天 ' : '') + h + ' 小时 ' + m + ' 分';
+}
+function setBar(barId, wrapId, pct) {
+  pct = Math.max(0, Math.min(100, pct || 0));
+  $(barId).style.width = pct + '%';
+  $(wrapId).className = 'bar' + (pct >= 90 ? ' danger' : (pct >= 75 ? ' warn' : ''));
+}
+function msg(text, kind) { const el = $('msg'); el.textContent = text || ''; el.className = 'msg' + (kind ? ' ' + kind : ''); }
+let toastTimer = null;
+function toast(text) {
+  const el = $('toast'); el.textContent = text; el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+}
+function ask(title, text, buttons) {
+  const list = buttons || [{ label: '取消', value: false }, { label: '确定', value: true, kind: 'primary2' }];
+  $('modalTitle').textContent = title;
+  $('modalText').textContent = text || '';
+  const box = $('modalBtns'); box.innerHTML = '';
+  $('modal').hidden = false;
+  return new Promise(resolve => {
+    list.forEach(b => {
+      const el = document.createElement('button');
+      el.textContent = b.label;
+      if (b.kind) el.className = b.kind;
+      el.onclick = () => { $('modal').hidden = true; resolve(b.value); };
+      box.appendChild(el);
+    });
+  });
+}
+$('modalBg').onclick = () => { $('modal').hidden = true; };
+
+async function api(url, opts, skipAuth) {
+  opts = opts || {};
+  const headers = Object.assign({}, opts.headers || {}, {});
+  if (!skipAuth && token) headers['X-Session'] = token;
+  const res = await fetch(url, Object.assign({}, opts, { headers }));
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (res.status === 401 && !skipAuth) { logout(); throw new Error(data.error || '登录已失效，请重新登录'); }
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+function mediaURL(f, dl) { return '/api/media?f=' + encodeURIComponent(f) + '&s=' + encodeURIComponent(token) + (dl ? '&dl=1' : ''); }
+function thumbURL(f) { return '/api/thumb?f=' + encodeURIComponent(f) + '&s=' + encodeURIComponent(token); }
+const THUMB_W = 320;
+const MEDIA_CONCURRENCY = 4;
+
+// Draw any drawable source (img / video / bitmap) into a small JPEG blob.
+function canvasToBlob(src, sw, sh, maxW) {
+  return new Promise(resolve => {
+    if (!sw || !sh) { resolve(null); return; }
+    const scale = Math.min(1, maxW / sw);
+    const cw = Math.max(1, Math.round(sw * scale)), ch = Math.max(1, Math.round(sh * scale));
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    try { c.getContext('2d').drawImage(src, 0, 0, cw, ch); } catch (e) { resolve(null); return; }
+    c.toBlob(b => resolve(b), 'image/jpeg', 0.82);
+  });
+}
+async function makeImageThumb(fileOrBlob) {
+  if (window.createImageBitmap) {
+    try {
+      const bmp = await createImageBitmap(fileOrBlob);
+      const blob = await canvasToBlob(bmp, bmp.width, bmp.height, THUMB_W);
+      if (bmp.close) bmp.close();
+      if (blob) return blob;
+    } catch (e) {}
+  }
+  return await new Promise(resolve => {
+    const url = URL.createObjectURL(fileOrBlob);
+    const img = new Image();
+    img.onload = async () => { const b = await canvasToBlob(img, img.naturalWidth, img.naturalHeight, THUMB_W); URL.revokeObjectURL(url); resolve(b); };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+    img.src = url;
+  });
+}
+function makeVideoThumb(fileOrBlob, at) {
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(fileOrBlob);
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    let settled = false;
+    const finish = async (ok) => {
+      if (settled) return; settled = true;
+      try { v.pause(); } catch (e) {}
+      URL.revokeObjectURL(url);
+      if (ok && v.videoWidth) { resolve(await canvasToBlob(v, v.videoWidth, v.videoHeight, THUMB_W)); return; }
+      resolve(null);
+    };
+    v.addEventListener('error', () => finish(false), { once: true });
+    v.addEventListener('loadedmetadata', () => {
+      try { v.currentTime = Math.min(at || 1, Math.max(0.1, (v.duration || 1) / 3)); } catch (e) {}
+    }, { once: true });
+    v.addEventListener('seeked', () => finish(true), { once: true });
+    setTimeout(() => finish(!!v.videoWidth), 8000);
+    v.src = url;
+  });
+}
+async function postThumb(rel, blob) {
+  if (!blob) return false;
+  try {
+    await api('/api/thumb?f=' + encodeURIComponent(rel), { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+    return true;
+  } catch (e) { return false; }
+}
+const healedThumbs = new Set();
+function healThumbFromImg(img) {
+  if (!img.dataset.needthumb || !img.dataset.path) return;
+  const rel = img.dataset.path;
+  img.removeAttribute('data-needthumb');
+  if (healedThumbs.has(rel)) return;
+  healedThumbs.add(rel);
+  canvasToBlob(img, img.naturalWidth, img.naturalHeight, THUMB_W).then(b => {
+    if (b) postThumb(rel, b).then(ok => { if (!ok) healedThumbs.delete(rel); });
+  });
+}
+
+const LAYOUT_KEY = 'pb_layout';
+function preferredLayout() {
+  const saved = localStorage.getItem(LAYOUT_KEY);
+  if (saved === 'desktop' || saved === 'mobile') return saved;
+  return window.innerWidth >= 900 ? 'desktop' : 'mobile';
+}
+function applyLayout(mode) {
+  document.body.classList.toggle('desktop', mode === 'desktop');
+  $('layoutBtn').title = mode === 'desktop' ? '点击切换到手机布局' : '点击切换到电脑布局';
+}
+$('layoutBtn').onclick = () => {
+  const next = document.body.classList.contains('desktop') ? 'mobile' : 'desktop';
+  localStorage.setItem(LAYOUT_KEY, next); applyLayout(next); applyDensity();
+};
+window.addEventListener('resize', () => { if (!localStorage.getItem(LAYOUT_KEY)) applyLayout(window.innerWidth >= 900 ? 'desktop' : 'mobile'); });
+
+function applyDensity() {
+  const el = $('gallery');
+  if (density > 0) { el.style.gridTemplateColumns = 'repeat(' + density + ',1fr)'; }
+  else { el.style.gridTemplateColumns = ''; }
+  const grid = $('gallery').querySelectorAll('.grid');
+  grid.forEach(g => { if (density > 0) g.style.gridTemplateColumns = 'repeat(' + density + ',1fr)'; else g.style.gridTemplateColumns = ''; });
+}
+$('densitySel').onchange = e => {
+  density = parseInt(e.target.value, 10) || 0;
+  localStorage.setItem('pb_density', String(density));
+  renderGallery();
+};
+$('sortSel').onchange = e => { sortMode = e.target.value; renderGallery(); };
+$('searchInput').oninput = e => { searchText = e.target.value.trim(); renderMonths(); renderGallery(); };
+
+function renderSys(s) {
+  lastSys = s;
+  const du = s.diskTotal ? (s.diskTotal - s.diskFree) / s.diskTotal * 100 : 0;
+  const mu = s.memTotal ? (s.memTotal - s.memAvailable) / s.memTotal * 100 : 0;
+  $('heroFree').textContent = s.diskTotal ? fmt(s.diskFree) : '本机不可用';
+  $('heroFoot').textContent = s.diskTotal ? ('已用 ' + fmt(s.diskTotal - s.diskFree) + ' · 共 ' + fmt(s.diskTotal)) : '状态读取失败';
+  $('heroBar').style.width = du + '%';
+  $('sideFree').textContent = s.diskTotal ? fmt(s.diskFree) : '—';
+  setBar('sideBar', 'sideBarWrap', du);
+  $('sysBrief').textContent = s.cpuPercent ? ('CPU ' + s.cpuPercent.toFixed(0) + '% · 内存 ' + fmt(s.memAvailable) + ' 可用') : '读取中…';
+  $('diskTxt').textContent = s.diskTotal ? fmt(s.diskFree) + ' 可用' : '本机不可用';
+  setBar('diskBar', 'diskBarWrap', du);
+  $('memTxt').textContent = s.memTotal ? fmt(s.memAvailable) + ' 可用' : '本机不可用';
+  setBar('memBar', 'memBarWrap', mu);
+  $('cpuTxt').textContent = s.cpuPercent.toFixed(1) + '% · ' + s.cpuCount + ' 核';
+  setBar('cpuBar', 'cpuBarWrap', s.cpuPercent);
+  $('loadTxt').textContent = s.load1 ? s.load1.toFixed(2) + ' / ' + s.load5.toFixed(2) : '-';
+  setBar('loadBar', 'loadBarWrap', s.load1 ? Math.min(100, s.load1 / Math.max(1, s.cpuCount) * 100) : 0);
+  $('upTxt').textContent = uptimeText(s.uptime);
+  $('diskLine').textContent = s.diskTotal ? '共 ' + fmt(s.diskTotal) : '';
+  $('d2Disk').textContent = $('diskTxt').textContent; setBar('d2DiskBar', 'd2DiskWrap', du);
+  $('d2Mem').textContent = $('memTxt').textContent; setBar('d2MemBar', 'd2MemWrap', mu);
+  $('d2Cpu').textContent = $('cpuTxt').textContent; setBar('d2CpuBar', 'd2CpuWrap', s.cpuPercent);
+  $('d2Load').textContent = $('loadTxt').textContent; setBar('d2LoadBar', 'd2LoadWrap', s.load1 ? Math.min(100, s.load1 / Math.max(1, s.cpuCount) * 100) : 0);
+  $('d2Up').textContent = uptimeText(s.uptime);
+  $('d2Total').textContent = s.diskTotal ? '共 ' + fmt(s.diskTotal) : '';
+}
+const demoSys = { diskFree: 15900000000, diskTotal: 15910000000, memTotal: 500000000, memAvailable: 288000000, cpuPercent: 12.4, cpuCount: 2, load1: .35, load5: .42, load15: .38, uptime: 50400 };
+async function loadSystem() {
+  if (DEMO) { renderSys(demoSys); return; }
+  if (!token) return;
+  try { renderSys(await api('/api/system')); } catch (e) { $('sysBrief').textContent = '读取失败：' + e.message; }
+}
+async function refreshDisk() {
+  if (DEMO) { $('headSub').textContent = '光猫 U 盘 · 演示预览'; return; }
+  if (!token) return;
+  try { const s = await api('/api/status'); $('headSub').textContent = '光猫 U 盘 · ' + s.dir; } catch (e) {}
+}
+async function loadHeroCount() {
+  if (DEMO) { $('heroCount').textContent = '18 项'; return; }
+  if (!token) return;
+  try { const r = await api('/api/list'); $('heroCount').textContent = (r.total || 0) + ' 项'; } catch (e) {}
+}
+$('refreshTop').onclick = () => {
+  loadSystem(); refreshDisk(); loadHeroCount();
+  if (currentView === 'gallery') loadGallery();
+  if (currentView === 'manage') { loadHistory(); loadTrash(); }
+};
+$('sysRow').onclick = () => { $('sysDetail').hidden = !$('sysDetail').hidden; $('sysRow').classList.toggle('open', !$('sysDetail').hidden); };
+$('devRefresh').onclick = loadSystem;
+
+function renderAccount() {
+  $('accountText').textContent = '已登录：' + (currentUser || '-') + ' ';
+  const b = document.createElement('span');
+  b.className = 'rolebadge' + (currentRole === 'admin' ? ' admin' : '');
+  b.textContent = currentRole === 'admin' ? '管理员' : '普通用户';
+  $('accountText').appendChild(b);
+  $('sideAcct').textContent = (currentUser || '-') + (currentRole === 'admin' ? ' · 管理员' : '');
+  $('amUser').textContent = currentUser || '-';
+  $('amRole').textContent = currentRole === 'admin' ? '管理员' : '普通用户';
+  $('amRole').className = 'rolebadge' + (currentRole === 'admin' ? ' admin' : '');
+  $('acctBtn').textContent = (currentUser || 'U').charAt(0).toUpperCase();
+  const adm = currentRole === 'admin';
+  $('sideManage').hidden = !adm;
+  $('amManage').hidden = !adm;
+  document.querySelectorAll('.mtab').forEach(t => {
+    const adminOnly = t.dataset.mtab !== 'device';
+    t.hidden = adminOnly && !adm;
+  });
+}
+function showApp() {
+  $('loginView').hidden = true; $('appView').hidden = false;
+  renderAccount();
+  loadSystem(); refreshDisk(); loadHeroCount(); loadKnown(); loadVersion(); loadUploadPolicy();
+  renderResumeBar();
+  if (currentRole === 'admin') { loadHistory(); loadTrash(); }
+}
+function showLogin() {
+  $('appView').hidden = true; $('loginView').hidden = false;
+  $('loginErr').textContent = ''; $('loginPass').value = '';
+  $('acctMenu').hidden = true; closeViewer();
+}
+function logout() {
+  token = ''; currentUser = ''; currentRole = '';
+  ['pb_session', 'pb_user', 'pb_role'].forEach(k => localStorage.removeItem(k));
+  queue = []; renderQueue(); galleryFiles = []; showLogin();
+}
+$('logoutBtn').onclick = logout;
+$('sideAcctBtn').onclick = logout;
+$('amLogout').onclick = logout;
+$('acctBtn').onclick = e => { e.stopPropagation(); $('acctMenu').hidden = !$('acctMenu').hidden; };
+document.addEventListener('click', e => {
+  if (!$('acctMenu').hidden && !$('acctMenu').contains(e.target) && e.target.id !== 'acctBtn') $('acctMenu').hidden = true;
+});
+$('amManage').onclick = () => { $('acctMenu').hidden = true; switchView('manage'); };
+$('manageBack').onclick = () => switchView('upload');
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  $('loginErr').textContent = '';
+  const u = $('loginUser').value.trim(), p = $('loginPass').value;
+  if (!u || !p) { $('loginErr').textContent = '请输入账号和密码'; return; }
+  $('loginSubmit').disabled = true;
+  try {
+    const r = await api('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user: u, pass: p }) }, true);
+    token = r.token; currentUser = r.user; currentRole = r.role;
+    localStorage.setItem('pb_session', token); localStorage.setItem('pb_user', r.user); localStorage.setItem('pb_role', r.role);
+    showApp();
+  } catch (err) { $('loginErr').textContent = err.message; }
+  finally { $('loginSubmit').disabled = false; }
+};
+
+function switchView(v) {
+  if (v === 'manage' && currentRole !== 'admin') { toast('只有管理员可以进入管理面板'); return; }
+  currentView = v;
+  $('viewUpload').hidden = v !== 'upload';
+  $('viewGallery').hidden = v !== 'gallery';
+  $('viewManage').hidden = v !== 'manage';
+  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  $('viewTitle').textContent = v === 'upload' ? '上传照片' : (v === 'gallery' ? '相册' : '管理');
+  $('manageBack').hidden = document.body.classList.contains('desktop');
+  if (v === 'gallery') { if (!galleryFiles.length) loadGallery(); else renderGallery(); }
+  if (v === 'manage') { loadSystem(); switchManage(currentMTab); }
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => switchView(b.dataset.view));
+function switchManage(t) {
+  const adm = currentRole === 'admin';
+  if (!adm && t !== 'device') t = 'device';
+  currentMTab = t;
+  ['device', 'update', 'history', 'trash', 'settings'].forEach(k => { $('m' + k.charAt(0).toUpperCase() + k.slice(1)).hidden = k !== t; });
+  document.querySelectorAll('.mtab').forEach(b => b.classList.toggle('active', b.dataset.mtab === t));
+  if (t === 'history') loadHistory();
+  if (t === 'trash') loadTrash();
+  if (t === 'device') loadSystem();
+  if (t === 'settings') loadSettings();
+}
+document.querySelectorAll('.mtab').forEach(b => b.onclick = () => switchManage(b.dataset.mtab));
+
+function upStat(t, k) { const el = $('upStat'); el.textContent = t || ''; el.className = 'upstat' + (k ? ' ' + k : ''); }
+async function loadVersion() {
+  if (DEMO) { $('verTag').textContent = '演示版'; return; }
+  try { const v = await api('/api/version'); $('verTag').textContent = 'v' + v.version + (v.hasBackup ? ' · 有备份' : ''); $('rollbackGo').disabled = !v.hasBackup; }
+  catch (e) { $('verTag').textContent = '版本未知'; }
+}
+let updateFile = null;
+$('updateFile').onchange = e => { updateFile = e.target.files[0] || null; $('updateGo').disabled = !updateFile; upStat(updateFile ? '已选择：' + updateFile.name + '（' + fmt(updateFile.size) + '）' : ''); };
+$('updatePick').onclick = () => $('updateFile').click();
+$('updateGo').onclick = async () => {
+  if (DEMO) { upStat('演示预览，不会真的更新', 'err'); return; }
+  if (!updateFile) return;
+  const ok = await ask('替换当前程序', '确定用「' + updateFile.name + '」替换吗？替换后需要重启服务才生效。');
+  if (!ok) return;
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/update'); xhr.setRequestHeader('X-Session', token);
+  xhr.upload.onprogress = e => { if (e.lengthComputable) $('upBar').style.width = (e.loaded / e.total * 100) + '%'; };
+  xhr.onload = () => {
+    let d = {}; try { d = JSON.parse(xhr.responseText); } catch (e) {}
+    if (xhr.status === 200) { upStat('替换成功：' + (d.newVersion || '') + '（' + fmt(d.bytes) + '）。请点「重启服务」。', 'ok'); loadVersion(); }
+    else upStat('更新失败：' + (d.error || ('HTTP ' + xhr.status)), 'err');
+    $('updateGo').disabled = false;
+  };
+  xhr.onerror = () => { upStat('网络错误，更新未完成', 'err'); $('updateGo').disabled = false; };
+  $('upBar').style.width = '0%'; $('updateGo').disabled = true; upStat('正在上传…'); xhr.send(updateFile);
+};
+$('restartGo').onclick = async () => {
+  if (DEMO) { upStat('演示预览，不会真的重启', 'err'); return; }
+  if (!(await ask('重启服务', '页面会短暂断开，约 1 分钟内自动恢复。'))) return;
+  try {
+    await api('/api/restart', { method: 'POST' }); upStat('正在重启，等待服务恢复…');
+    let n = 0;
+    const timer = setInterval(async () => {
+      n++;
+      try { const r = await fetch('/api/version', { headers: { 'X-Session': token } }); if (r.ok) { clearInterval(timer); upStat('服务已恢复', 'ok'); loadVersion(); } } catch (e) {}
+      if (n > 30) { clearInterval(timer); upStat('等待超时，请检查光猫进程和 /var/photobak.log', 'err'); }
+    }, 2000);
+  } catch (e) { upStat('重启失败：' + e.message, 'err'); }
+};
+$('rollbackGo').onclick = async () => {
+  if (DEMO) { upStat('演示预览，不会真的回滚', 'err'); return; }
+  if (!(await ask('恢复上一版', '需要再点「重启服务」才会生效。'))) return;
+  try { await api('/api/rollback', { method: 'POST' }); upStat('已恢复备份，请点「重启服务」', 'ok'); loadVersion(); }
+  catch (e) { upStat('回滚失败：' + e.message, 'err'); }
+};
+
+const RESUME_KEY = 'pb_resume';
+function renderResumeBar() {
+  let items = []; try { items = JSON.parse(localStorage.getItem(RESUME_KEY) || '[]'); } catch (e) {}
+  $('resumeBar').hidden = !items.length;
+  if (items.length) $('resumeText').textContent = '上次有 ' + items.length + ' 个文件没传完，重新选择这些文件即可从断点继续';
+}
+$('resumeClear').onclick = () => { localStorage.removeItem(RESUME_KEY); renderResumeBar(); };
+function saveResume() {
+  const pending = queue.filter(q => q.state !== '已完成' && q.state !== '已存在').map(q => ({ name: q.file.name, size: q.file.size, lastModified: q.file.lastModified }));
+  if (pending.length) localStorage.setItem(RESUME_KEY, JSON.stringify(pending)); else localStorage.removeItem(RESUME_KEY);
+  renderResumeBar();
+}
+$('picker').onchange = e => {
+  const files = Array.from(e.target.files || []);
+  let hadResume = false;
+  try { hadResume = JSON.parse(localStorage.getItem(RESUME_KEY) || '[]').length > 0; } catch (er) {}
+  for (const f of files) {
+    if (queue.some(q => q.file.name === f.name && q.file.size === f.size && q.file.lastModified === f.lastModified)) continue;
+    const dup = knownFiles.has(f.name + '|' + f.size);
+    queue.push({ file: f, el: null, state: dup ? '已存在' : '等待中', pct: dup ? 100 : 0, dup: dup });
+  }
+  e.target.value = '';
+  if (hadResume && files.length) { localStorage.removeItem(RESUME_KEY); renderResumeBar(); toast('已匹配上次任务，会从断点继续'); }
+  renderQueue(); $('start').disabled = queue.length === 0 || running;
+};
+$('pick').onclick = () => $('picker').click();
+$('quickPick').onclick = () => { switchView('upload'); $('picker').click(); };
+$('clear').onclick = () => { if (!running) { queue = []; renderQueue(); msg(''); saveResume(); } };
+
+function renderQueue() {
+  const box = $('list'); box.innerHTML = '';
+  const c = { wait: 0, run: 0, done: 0, dup: 0, fail: 0 };
+  queue.forEach(q => {
+    const st = q.state;
+    if (st === '已存在') c.dup++;
+    else if (st === '已完成') c.done++;
+    else if (st.indexOf('失败') >= 0) c.fail++;
+    else if (st === '等待中') c.wait++;
+    else c.run++;
+    const d = document.createElement('div');
+    d.className = 'qitem' + (st === '已完成' || st === '已存在' ? ' done' : '') + (st.indexOf('失败') >= 0 ? ' fail' : '') + (q.dup ? ' dup' : '');
+    const cls = (st === '已完成' || st === '已存在') ? ' ok' : (st.indexOf('失败') >= 0 ? ' err' : '');
+    d.innerHTML = '<div class="qname"></div><div class="qmeta"><span>' + fmt(q.file.size) + ' · <span class="state' + cls + '"></span></span><span class="pct">' + Math.round(q.pct) + '%</span></div><div class="qbar"><i style="width:' + q.pct + '%"></i></div>';
+    d.querySelector('.qname').textContent = q.file.name;
+    d.querySelector('.state').textContent = st;
+    box.appendChild(d); q.el = d;
+  });
+  const parts = [];
+  if (c.wait) parts.push('待传 ' + c.wait);
+  if (c.run) parts.push('进行中 ' + c.run);
+  if (c.done) parts.push('完成 ' + c.done);
+  if (c.dup) parts.push('已备份 ' + c.dup);
+  if (c.fail) parts.push('失败 ' + c.fail);
+  $('queueStats').textContent = queue.length ? ('共 ' + queue.length + ' 个文件 · ' + parts.join(' · ')) : '';
+}
+function setItem(q, state, pct) {
+  q.state = state; if (pct !== undefined) q.pct = pct;
+  if (!q.el) return;
+  q.el.querySelector('.state').textContent = state;
+  q.el.className = 'qitem' + (state === '已完成' || state === '已存在' ? ' done' : '') + (state.indexOf('失败') >= 0 ? ' fail' : '') + (q.dup ? ' dup' : '');
+  q.el.querySelector('.state').className = 'state' + (state === '已完成' || state === '已存在' ? ' ok' : (state.indexOf('失败') >= 0 ? ' err' : ''));
+  if (pct !== undefined) { q.el.querySelector('.qbar i').style.width = pct + '%'; q.el.querySelector('.pct').textContent = Math.round(pct) + '%'; }
+  renderQueueStatsOnly();
+}
+function renderQueueStatsOnly() {
+  const c = { wait: 0, run: 0, done: 0, dup: 0, fail: 0 };
+  queue.forEach(q => {
+    const st = q.state;
+    if (st === '已存在') c.dup++; else if (st === '已完成') c.done++;
+    else if (st.indexOf('失败') >= 0) c.fail++; else if (st === '等待中') c.wait++; else c.run++;
+  });
+  const parts = [];
+  if (c.wait) parts.push('待传 ' + c.wait); if (c.run) parts.push('进行中 ' + c.run);
+  if (c.done) parts.push('完成 ' + c.done); if (c.dup) parts.push('已备份 ' + c.dup); if (c.fail) parts.push('失败 ' + c.fail);
+  $('queueStats').textContent = queue.length ? ('共 ' + queue.length + ' 个文件 · ' + parts.join(' · ')) : '';
+}
+async function keepAwake() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+function initBody(q) { return JSON.stringify({ name: q.file.name, size: q.file.size, mtime: q.file.lastModified || Date.now() }); }
+async function noteEvent(action, q, result) {
+  if (DEMO || !token) return;
+  try {
+    await api('/api/history-event', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: action, name: q.file.name, size: q.file.size,
+        type: q.file.type.indexOf('video') >= 0 ? 'video' : 'image', result: result }) });
+  } catch (e) {}
+}
+async function uploadOne(q) {
+  setItem(q, '连接中', 0);
+  let init = await api('/api/init', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: initBody(q) });
+  if (init.done) { setItem(q, '已存在', 100); return; }
+  let offset = init.uploaded; const id = init.id;
+  setItem(q, offset > 0 ? '续传中' : '上传中', offset > 0 ? (offset / q.file.size) * 100 : 0);
+  while (offset < q.file.size) {
+    if (stopped) { setItem(q, '已暂停'); return; }
+    const end = Math.min(offset + CHUNK, q.file.size);
+    const blob = q.file.slice(offset, end);
+    let sent = false, lastErr = null;
+    for (let tries = 1; tries <= 3 && !sent && !stopped; tries++) {
+      try {
+        offset = (await api('/api/chunk?id=' + encodeURIComponent(id) + '&offset=' + offset, { method: 'PUT', body: blob })).uploaded;
+        sent = true;
+      } catch (e) {
+        lastErr = e; setItem(q, '重试 ' + tries + '/3'); await sleep(400 * tries);
+        try {
+          init = await api('/api/init', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: initBody(q) });
+          if (init.done) { setItem(q, '已完成', 100); return; }
+          offset = init.uploaded;
+        } catch (e2) {}
+      }
+    }
+    if (!sent) throw lastErr || new Error('上传中断');
+    setItem(q, '上传中', Math.min(100, (offset / q.file.size) * 100));
+    if (slowPolicy) await sleep(150);
+  }
+  if (stopped) { setItem(q, '已暂停'); return; }
+  const fin = await api('/api/finish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+  setItem(q, '已完成', 100);
+  // Generate the preview here, on the phone's own CPU, and store it on the
+  // stick. The ONT never decodes a photo or video.
+  try {
+    setItem(q, '生成预览', 100);
+    const isVideo = (q.file.type || '').indexOf('video') >= 0;
+    const thumb = isVideo ? await makeVideoThumb(q.file, 1) : await makeImageThumb(q.file);
+    if (thumb && fin.path) await postThumb(fin.path, thumb);
+    setItem(q, '已完成', 100);
+  } catch (e) { setItem(q, '已完成', 100); }
+}
+$('start').onclick = async () => {
+  if (DEMO) { msg('这是界面预览，请在光猫上打开使用', 'err'); return; }
+  if (running || !token) { if (!token) msg('请先登录', 'err'); return; }
+  running = true; stopped = false; imgPaused = true;
+  $('start').disabled = true; $('stop').disabled = false; $('clear').disabled = true;
+  keepAwake();
+  let done = 0, failed = 0, skipped = 0;
+  const skip = skipPolicy;
+  for (const q of queue) {
+    if (stopped) break;
+    if (skip && q.dup) { skipped++; await noteEvent('skip', q, 'duplicate'); continue; }
+    if (q.state === '已完成') continue;
+    try { await uploadOne(q); if (q.state === '已完成' || q.state === '已存在') done++; }
+    catch (e) { failed++; setItem(q, '失败：' + e.message); await noteEvent('fail', q, 'failed'); }
+  }
+  running = false; imgPaused = false; flushImages();
+  $('start').disabled = false; $('stop').disabled = true; $('clear').disabled = false;
+  if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+  const tail = skipped ? '，跳过 ' + skipped + ' 个已备份' : '';
+  msg(failed ? ('完成 ' + done + ' 个，失败 ' + failed + ' 个' + tail + '，可重新上传续传') : ('完成 ' + done + ' 个文件' + tail), failed ? 'err' : 'ok');
+  saveResume(); refreshDisk(); loadSystem(); loadHeroCount(); loadKnown();
+  if (currentRole === 'admin') loadHistory();
+  galleryFiles = []; if (currentView === 'gallery') loadGallery();
+};
+$('stop').onclick = () => { stopped = true; msg('已暂停，点开始上传可继续', ''); };
+
+// Each render bumps mediaGen. A load started for an older render can no
+// longer tie up the concurrency gate when it (or its timeout) finishes late.
+let mediaGen = 0;
+function enqueueMedia(el) {
+  if (imgPaused || imgLoading >= MEDIA_CONCURRENCY) { imgPending.push(el); return; }
+  imgLoading++;
+  const myGen = mediaGen;
+  let fin = false;
+  const done = () => {
+    if (fin) return; fin = true;
+    if (myGen !== mediaGen) return; // stale render: don't touch the live gate
+    imgLoading = Math.max(0, imgLoading - 1);
+    if (!imgPaused && imgPending.length) enqueueMedia(imgPending.shift());
+  };
+  // A video can silently never fire load/seek/error (unsupported container,
+  // preload refused, …). A hard deadline guarantees the slot is released.
+  const deadline = setTimeout(done, 6000);
+  const finish = () => { clearTimeout(deadline); done(); };
+  if (el.tagName === 'VIDEO') {
+    const vsrc = el.dataset.vsrc;
+    if (!vsrc) { finish(); return; }
+    el.removeAttribute('data-vsrc');
+    el.preload = 'metadata';
+    el.muted = true; el.defaultMuted = true; el.playsInline = true;
+    el.setAttribute('muted', ''); el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', '');
+    // iOS Safari will not paint a still frame from preload=metadata alone; the
+    // "#t=" media fragment makes it seek and render that frame as a poster.
+    el.src = vsrc.indexOf('#') === -1 ? vsrc + '#t=0.1' : vsrc;
+    el.addEventListener('loadedmetadata', () => {
+      try { el.currentTime = Math.min(0.2, (isFinite(el.duration) ? el.duration : 1) / 3); } catch (e) {}
+    }, { once: true });
+    el.addEventListener('loadeddata', finish, { once: true });
+    el.addEventListener('canplay', finish, { once: true });
+    el.addEventListener('seeked', finish, { once: true });
+    el.addEventListener('error', () => { el.style.visibility = 'hidden'; finish(); }, { once: true });
+  } else {
+    const src = el.dataset.src;
+    if (!src) { finish(); return; }
+    el.removeAttribute('data-src');
+    el.onload = () => { healThumbFromImg(el); finish(); };
+    el.onerror = () => {
+      const fb = el.dataset.fallback;
+      if (fb) { el.removeAttribute('data-fallback'); el.src = fb; return; } // keep the slot, retry once
+      el.style.visibility = 'hidden'; finish();
+    };
+    el.src = src;
+  }
+}
+function flushImages() { if (imgPaused) return; while (imgLoading < MEDIA_CONCURRENCY && imgPending.length) enqueueMedia(imgPending.shift()); }
+function observeLazy() {
+  if (!imgObserver) {
+    imgObserver = new IntersectionObserver(es => {
+      es.forEach(e => { if (e.isIntersecting) { imgObserver.unobserve(e.target); enqueueMedia(e.target); } });
+    }, { rootMargin: '100px' });
+  } else imgObserver.disconnect();
+  mediaGen++;      // invalidate any load left over from the previous grid
+  imgLoading = 0;  // and start the new grid with a clean gate
+  imgPending = [];
+  document.querySelectorAll('img[data-src], video[data-vsrc]').forEach(i => imgObserver.observe(i));
+}
+function prettyDate(k) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k); return m ? (m[1] + '年' + Number(m[2]) + '月' + Number(m[3]) + '日') : k; }
+function demoFiles() {
+  const out = [], days = ['2026-09-12', '2026-10-03', '2026-11-05'];
+  const grad = ['#DCE7F8,#A9C2EA', '#F7E3D7,#E8B79A', '#DDEEDD,#A8CFAB', '#E9E1F5,#BFACE2', '#F8E9C9,#E9C889', '#D8EDF0,#A6D3DC'];
+  days.forEach((d, di) => { for (let i = 0; i < 6; i++) {
+    out.push({ path: 'demo/' + di + '-' + i, name: 'IMG_' + (1000 + di * 6 + i) + '.jpg', size: 2400000,
+      mtime: Date.parse(d + 'T12:00:00'), type: (di === 1 && i === 2) || (di === 2 && i === 4) ? 'video' : 'image',
+      date: d, grad: grad[(di * 6 + i) % grad.length] });
+  } });
+  return out;
+}
+async function loadGallery() {
+  if (DEMO) { galleryFiles = demoFiles(); renderMonths(); renderGallery(); return; }
+  if (!token) { $('gallery').innerHTML = '<div class="empty">请先登录</div>'; return; }
+  $('gallery').innerHTML = '<div class="empty">读取中…</div>';
+  try {
+    const r = await api('/api/list?fresh=1');
+    galleryFiles = r.files || []; renderMonths(); renderGallery();
+  } catch (e) { $('gallery').innerHTML = '<div class="empty">读取失败：' + e.message + '</div>'; }
+}
+$('refreshGal').onclick = loadGallery;
+document.querySelectorAll('.chip[data-filter]').forEach(b => b.onclick = () => {
+  galleryFilter = b.dataset.filter;
+  document.querySelectorAll('.chip[data-filter]').forEach(x => x.classList.toggle('active', x === b));
+  renderGallery();
+});
+document.querySelectorAll('.month').forEach(() => {});
+function renderMonths() {
+  const box = $('months'); box.innerHTML = '';
+  const ms = [...new Set(galleryFiles.map(f => (f.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
+  if (ms.length < 2) { box.hidden = true; renderFilterSummary(); return; }
+  box.hidden = false;
+  const all = document.createElement('button');
+  all.className = 'month' + (monthFilter === 'all' ? ' active' : ''); all.textContent = '全部月份';
+  all.onclick = () => { monthFilter = 'all'; renderMonths(); renderGallery(); };
+  box.appendChild(all);
+  ms.forEach(m => {
+    const b = document.createElement('button');
+    b.className = 'month' + (monthFilter === m ? ' active' : '');
+    b.textContent = m.slice(0, 4) + '年' + Number(m.slice(5, 7)) + '月';
+    b.onclick = () => { monthFilter = m; renderMonths(); renderGallery(); };
+    box.appendChild(b);
+  });
+  renderFilterSummary();
+}
+function shownFiles() {
+  let out = galleryFiles.filter(f =>
+    (galleryFilter === 'all' || f.type === galleryFilter) &&
+    (monthFilter === 'all' || (f.date || '').slice(0, 7) === monthFilter) &&
+    (!searchText || (f.name || '').toLowerCase().indexOf(searchText.toLowerCase()) >= 0));
+  if (sortMode === 'oldest') out.sort((a, b) => a.mtime - b.mtime);
+  else if (sortMode === 'largest') out.sort((a, b) => b.size - a.size);
+  else if (sortMode === 'name') out.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  else out.sort((a, b) => b.mtime - a.mtime);
+  return out;
+}
+function renderFilterSummary() {
+  const parts = [];
+  if (monthFilter !== 'all') parts.push(monthFilter.slice(0, 4) + '年' + Number(monthFilter.slice(5, 7)) + '月');
+  if (galleryFilter !== 'all') parts.push(galleryFilter === 'image' ? '照片' : '视频');
+  if (searchText) parts.push('“' + searchText + '”');
+  $('filterSummary').hidden = parts.length === 0;
+  $('filterText').textContent = parts.length ? ('当前筛选：' + parts.join(' · ') + ' · 共 ' + shownFiles().length + ' 项') : '';
+}
+$('clearFilters').onclick = () => {
+  monthFilter = 'all'; galleryFilter = 'all'; searchText = '';
+  $('searchInput').value = '';
+  document.querySelectorAll('.chip[data-filter]').forEach(x => x.classList.toggle('active', x.dataset.filter === 'all'));
+  renderMonths(); renderGallery();
+};
+function updateSelCount() { $('selCount').textContent = '已选 ' + selected.size + ' 项'; }
+function exitSelect() { selectMode = false; selected.clear(); $('selBar').hidden = true; $('selectMode').textContent = '多选'; renderGallery(); }
+$('selectMode').onclick = () => {
+  if (selectMode) { exitSelect(); return; }
+  selectMode = true; selected.clear(); $('selBar').hidden = false;
+  $('selectMode').textContent = '退出多选'; updateSelCount(); renderGallery();
+};
+$('selCancel').onclick = exitSelect;
+$('selAll').onclick = () => { shownFiles().forEach(f => selected.add(f.path)); updateSelCount(); renderGallery(); };
+$('selDelete').onclick = async () => {
+  const paths = [...selected]; if (!paths.length) return;
+  if (!(await ask('删除选中文件', '这 ' + paths.length + ' 个文件会移入回收站，可在「管理 → 回收站」里恢复。',
+    [{ label: '取消', value: false }, { label: '移入回收站', value: true, kind: 'danger2' }]))) return;
+  if (DEMO) { toast('演示预览，不会真的删除'); exitSelect(); return; }
+  try {
+    const r = await api('/api/delete-batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths }) });
+    exitSelect(); galleryFiles = []; loadGallery(); loadKnown(); loadHeroCount();
+    if (currentRole === 'admin') { loadHistory(); loadTrash(); }
+    toast('已移入回收站 ' + r.deleted + ' 个' + (r.failed ? '，' + r.failed + ' 个失败' : ''));
+  } catch (e) { toast('删除失败：' + e.message); }
+};
+function renderGallery() {
+  const box = $('gallery'); box.innerHTML = '';
+  const shown = shownFiles();
+  renderFilterSummary();
+  $('galCount').textContent = shown.length ? ('显示 ' + shown.length + ' / ' + galleryFiles.length + ' 项') : '';
+  if (!shown.length) {
+    const filtersOn = galleryFilter !== 'all' || monthFilter !== 'all' || !!searchText;
+    box.innerHTML = '<div class="empty"><div class="emptyicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg></div>' +
+      (filtersOn ? '没有符合条件的照片' : '这里还没有内容') +
+      (filtersOn ? '<div class="clearlink" id="emptyClear">清除筛选条件</div>' : '') + '</div>';
+    if (filtersOn) $('emptyClear').onclick = () => $('clearFilters').click();
+    return;
+  }
+  const groups = new Map();
+  shown.forEach(f => { const key = f.date || '其他'; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(f); });
+  groups.forEach((items, key) => {
+    const sec = document.createElement('section'); sec.className = 'group';
+    const h = document.createElement('h3'); h.textContent = prettyDate(key) + '  ·  ' + items.length + ' 项'; sec.appendChild(h);
+    const grid = document.createElement('div'); grid.className = 'grid';
+    items.forEach(f => {
+      const idx = galleryFiles.indexOf(f);
+      const cell = document.createElement('div');
+      cell.className = 'cell' + (selectMode && selected.has(f.path) ? ' selected' : '');
+      if (DEMO) { cell.style.background = 'linear-gradient(135deg,' + f.grad + ')'; }
+      else if (f.type === 'image') {
+        const img = document.createElement('img');
+        if (f.thumb) {
+          img.dataset.src = thumbURL(f.path);
+          img.dataset.fallback = mediaURL(f.path); // thumb missing? fall back to the original
+        } else {
+          img.dataset.src = mediaURL(f.path);
+          img.dataset.path = f.path;
+          img.dataset.needthumb = '1'; // after it decodes, generate a thumb once
+        }
+        img.alt = f.name; img.loading = 'lazy';
+        cell.appendChild(img);
+      } else {
+        cell.classList.add('videoplaceholder');
+        if (f.thumb) {
+          // A stored poster frame works on every browser, incl. Honor's.
+          const img = document.createElement('img');
+          img.className = 'vthumb'; img.dataset.src = thumbURL(f.path); img.alt = f.name;
+          cell.appendChild(img);
+        } else {
+          const v = document.createElement('video');
+          v.className = 'vthumb'; v.preload = 'metadata';
+          // iOS only renders a still frame for an inline, muted video.
+          v.muted = true; v.defaultMuted = true; v.playsInline = true;
+          v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+          v.dataset.vsrc = mediaURL(f.path);
+          cell.appendChild(v);
+        }
+      }
+      if (f.type === 'video') {
+        const t = document.createElement('span'); t.className = 'vt';
+        t.innerHTML = '<svg viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z"/></svg>';
+        cell.appendChild(t);
+      }
+      if (selectMode) {
+        const ck = document.createElement('span'); ck.className = 'selcheck'; ck.textContent = selected.has(f.path) ? '✓' : '';
+        cell.appendChild(ck);
+        cell.onclick = () => { if (selected.has(f.path)) selected.delete(f.path); else selected.add(f.path); updateSelCount(); renderGallery(); };
+      } else cell.onclick = () => openViewer(idx, null);
+      grid.appendChild(cell);
+    });
+    sec.appendChild(grid); box.appendChild(sec);
+  });
+  applyDensity(); observeLazy();
+}
+
+function viewerFiles() { return viewerSource || galleryFiles; }
+function renderViewer() {
+  const f = viewerFiles()[viewerIndex];
+  if (!f) return;
+  const stage = $('stage'); stage.innerHTML = ''; stage.style.transform = '';
+  zoom = 1; panX = 0; panY = 0; infoExpanded = false; infoExtra = '';
+  if (DEMO) {
+    const d = document.createElement('div');
+    d.style.cssText = 'width:70%;max-width:520px;aspect-ratio:1;border-radius:18px;background:linear-gradient(135deg,' + (f.grad || '#DCE7F8,#A9C2EA') + ')';
+    stage.appendChild(d);
+  } else {
+    const url = mediaURL(f.path);
+    if (f.type === 'image') {
+      const img = document.createElement('img');
+      img.className = 'zoomable'; img.draggable = false; img.ondblclick = toggleZoom;
+      img.onload = () => { infoExtra = img.naturalWidth ? img.naturalWidth + '×' + img.naturalHeight : ''; renderInfo(); };
+      img.onerror = () => { stage.innerHTML = '<div class="unsupported-big">这个格式浏览器无法预览（如 HEIC）<br>可以下载原文件</div>'; };
+      img.src = url; stage.appendChild(img);
+    } else {
+      const v = document.createElement('video');
+      v.src = url; v.controls = true; v.autoplay = true; v.playsInline = true;
+      v.addEventListener('loadedmetadata', () => {
+        const dim = v.videoWidth ? v.videoWidth + '×' + v.videoHeight : '';
+        const dur = isFinite(v.duration) ? Math.round(v.duration) + ' 秒' : '';
+        infoExtra = [dim, dur].filter(Boolean).join(' · '); renderInfo();
+      });
+      v.onerror = () => { stage.innerHTML = '<div class="unsupported-big">浏览器无法播放这个格式（如 MKV/AVI）<br>可以下载原文件</div>'; };
+      stage.appendChild(v);
+    }
+  }
+  renderInfo();
+  $('vName').textContent = f.name;
+  $('vCount').textContent = (viewerIndex + 1) + ' / ' + viewerFiles().length;
+  const a = $('vDownload'); a.href = DEMO ? '#' : mediaURL(f.path, true); a.setAttribute('download', f.name);
+}
+function renderInfo() {
+  const f = viewerFiles()[viewerIndex]; if (!f) return;
+  const d = f.date ? prettyDate(f.date) : '时间未知';
+  const t = f.mtime ? new Date(f.mtime).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : '';
+  let s = d + (t ? ' ' + t : '') + ' · ' + fmt(f.size) + (infoExtra ? ' · ' + infoExtra : '');
+  s += infoExpanded ? ('\n' + f.name + '\n位置：' + f.path + '\n点击收起') : '\n点击查看详细信息';
+  $('vInfo').textContent = s;
+}
+$('vInfo').onclick = () => { infoExpanded = !infoExpanded; renderInfo(); };
+function applyTransform() { const el = $('stage').querySelector('.zoomable'); if (el) el.style.transform = 'translate(' + panX + 'px,' + panY + 'px) scale(' + zoom + ')'; }
+function toggleZoom() { if (zoom > 1) { zoom = 1; panX = 0; panY = 0; } else { zoom = 2.5; panX = 0; panY = 0; } applyTransform(); }
+$('vZoom').onclick = toggleZoom;
+function openViewer(i, src) { viewerIndex = i; viewerSource = src || null; renderViewer(); $('viewer').hidden = false; document.body.style.overflow = 'hidden'; }
+function closeViewer() {
+  $('viewer').hidden = true; $('stage').innerHTML = ''; $('stage').style.transform = '';
+  document.body.style.overflow = ''; zoom = 1; panX = 0; panY = 0; gesture = null; viewerSource = null;
+}
+function navViewer(d) { const l = viewerFiles(); if (!l.length) return; viewerIndex = (viewerIndex + d + l.length) % l.length; renderViewer(); }
+$('vClose').onclick = closeViewer;
+$('vPrev').onclick = () => navViewer(-1);
+$('vNext').onclick = () => navViewer(1);
+document.addEventListener('keydown', e => {
+  if ($('viewer').hidden) return;
+  if (e.key === 'Escape') closeViewer(); else if (e.key === 'ArrowLeft') navViewer(-1); else if (e.key === 'ArrowRight') navViewer(1);
+});
+const stageEl = $('stage');
+stageEl.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX, dy = e.touches[0].clientY - e.touches[1].clientY;
+    gesture = { mode: 'pinch', dist: Math.hypot(dx, dy) || 1, z0: zoom };
+  } else if (e.touches.length === 1) {
+    const t = e.touches[0];
+    gesture = { mode: 'single', x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY, px: panX, py: panY, moved: false };
+  }
+}, { passive: true });
+stageEl.addEventListener('touchmove', e => {
+  if (!gesture) return;
+  if (gesture.mode === 'pinch' && e.touches.length === 2) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX, dy = e.touches[0].clientY - e.touches[1].clientY;
+    zoom = Math.max(1, Math.min(4, gesture.z0 * Math.hypot(dx, dy) / gesture.dist));
+    if (zoom === 1) { panX = 0; panY = 0; }
+    applyTransform(); e.preventDefault();
+  } else if (gesture.mode === 'single' && e.touches.length === 1) {
+    const t = e.touches[0], dx = t.clientX - gesture.sx, dy = t.clientY - gesture.sy;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) gesture.moved = true;
+    if (zoom > 1) { panX = gesture.px + dx; panY = gesture.py + dy; applyTransform(); e.preventDefault(); }
+    else if (dy > 0 && Math.abs(dy) > Math.abs(dx)) { stageEl.style.transform = 'translateY(' + dy + 'px)'; e.preventDefault(); }
+  }
+}, { passive: false });
+stageEl.addEventListener('touchend', e => {
+  const g = gesture; gesture = null;
+  if (!g || g.mode !== 'single') return;
+  const t = e.changedTouches[0], dx = t.clientX - g.sx, dy = t.clientY - g.sy;
+  stageEl.style.transform = '';
+  if (zoom > 1) return;
+  if (dy > 110 && Math.abs(dy) > Math.abs(dx)) { closeViewer(); return; }
+  if (g.moved && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) navViewer(dx < 0 ? 1 : -1);
+}, { passive: true });
+
+function demoHistory() {
+  return [
+    { time: '2026-11-06 14:32:10', user: 'admin', action: 'upload', name: 'IMG_20261106_143210.jpg', size: 2458000, type: 'image', path: '2026/11/06/IMG_20261106_143210.jpg', result: 'ok', state: 'ok' },
+    { time: '2026-11-06 14:20:02', user: 'user', action: 'upload', name: 'VID_20261106_142002.mp4', size: 184000000, type: 'video', path: '2026/11/06/VID_20261106_142002.mp4', result: 'ok', state: 'trashed' },
+    { time: '2026-11-05 21:08:44', user: 'user', action: 'skip', name: 'IMG_20260912_135410.jpg', size: 691768, type: 'image', path: '', result: 'duplicate', state: 'none' },
+    { time: '2026-09-12 13:54:10', user: 'user', action: 'upload', name: 'IMG_20260912_135410.jpg', size: 691768, type: 'image', path: '2026/09/12/IMG_20260912_135410.jpg', result: 'ok', state: 'ok' }
+  ];
+}
+async function loadHistory() {
+  if (DEMO) { historyItems = demoHistory(); renderHistory(); return; }
+  if (currentRole !== 'admin' || !token) return;
+  try { const r = await api('/api/history'); historyItems = r.entries || []; $('histTotal').textContent = '共 ' + (r.total || 0) + ' 条'; renderHistory(); }
+  catch (e) { $('histList').innerHTML = '<div class="empty">读取失败：' + e.message + '</div>'; }
+}
+function histShown() {
+  const u = $('histUser').value, t = $('histType').value, q = $('histSearch').value.trim().toLowerCase();
+  return historyItems.filter(e =>
+    (u === 'all' || e.user === u) && (t === 'all' || e.type === t) &&
+    (!q || (e.name || '').toLowerCase().indexOf(q) >= 0));
+}
+function resultLabel(e) {
+  if (e.action === 'skip' || e.result === 'duplicate') return ['已跳过', 'trashed'];
+  if (e.action === 'fail' || e.result === 'failed') return ['失败', 'fail'];
+  if (e.action === 'delete' || e.action === 'delete-batch' || e.result === 'trashed') return ['已删除', 'trashed'];
+  if (e.action === 'restore') return ['已恢复', ''];
+  if (e.action === 'purge' || e.action === 'trash-empty') return ['已清理', 'missing'];
+  if (e.state === 'trashed') return ['回收站', 'trashed'];
+  if (e.state === 'missing') return ['源已移除', 'missing'];
+  return ['已完成', ''];
+}
+function renderHistory() {
+  const box = $('histList'); box.innerHTML = '';
+  const items = histShown();
+  if (!items.length) { box.innerHTML = '<div class="empty">没有符合条件的上传记录</div>'; return; }
+  items.forEach(e => {
+    const d = document.createElement('div'); d.className = 'hitem';
+    const [label, cls] = resultLabel(e);
+    const thumb = document.createElement('div'); thumb.className = 'hthumb';
+    if (e.type === 'video' && e.path) {
+      thumb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>';
+    } else if (e.path && !DEMO) {
+      const im = document.createElement('img'); im.dataset.src = mediaURL(e.path); im.alt = e.name; thumb.appendChild(im);
+    } else if (e.path && DEMO) {
+      thumb.style.background = 'linear-gradient(135deg,#E8C9B0,#C9D8CE)';
+    } else thumb.textContent = e.type === 'video' ? '视频' : '图片';
+    const body = document.createElement('div'); body.className = 'hbody';
+    const n = document.createElement('div'); n.className = 'hn'; n.textContent = e.name || '-';
+    const s = document.createElement('div'); s.className = 'h2';
+    s.textContent = (e.time || '') + ' · ' + (e.user || '-') + ' · ' + fmt(e.size) + (e.path ? ' · ' + e.path : '');
+    body.appendChild(n); body.appendChild(s);
+    const badge = document.createElement('span'); badge.className = 'hbadge' + (cls ? ' ' + cls : ''); badge.textContent = label;
+    const prev = document.createElement('span'); prev.className = 'hprev'; prev.textContent = '预览 ›';
+    d.appendChild(thumb); d.appendChild(body); d.appendChild(badge); d.appendChild(prev);
+    d.onclick = () => openHistoryEntry(e);
+    box.appendChild(d);
+  });
+  observeLazy();
+}
+function openHistoryEntry(e) {
+  if (!e.path) { toast('这条是跳过或失败的记录，没有可预览的文件'); return; }
+  if (e.state === 'missing') { toast('源文件已被彻底删除，无法预览'); return; }
+  const f = { path: e.path, name: e.name, size: e.size, type: e.type || mediaTypeOf(e.name),
+    date: (e.path.match(/^\d{4}\/\d{2}\/\d{2}/) || [''])[0].replace(/\//g, '-'), mtime: 0 };
+  openViewer(0, [f]);
+}
+function mediaTypeOf(name) {
+  const x = (name || '').toLowerCase();
+  return /\.(mp4|m4v|mov|3gp|webm|mkv|avi)$/.test(x) ? 'video' : 'image';
+}
+$('refreshHistory').onclick = loadHistory;
+$('histUser').onchange = renderHistory;
+$('histType').onchange = renderHistory;
+$('histSearch').oninput = renderHistory;
+$('histClear').onclick = async () => {
+  if (DEMO) { toast('演示预览，不会真的清理'); return; }
+  const mode = await ask('清理上传记录', '仅删除记录，不会删除 U 盘上的照片。\n选择保留策略：', [
+    { label: '取消', value: '' },
+    { label: '保留 100 条', value: 'keep' },
+    { label: '保留 30 天', value: 'days' },
+    { label: '全部清空', value: 'all', kind: 'danger2' }
+  ]);
+  if (!mode) return;
+  try {
+    const r = await api('/api/history-clear', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: mode, days: 30, keep: 100 }) });
+    toast('已清理 ' + r.removed + ' 条，保留 ' + r.kept + ' 条'); loadHistory();
+  } catch (e) { toast('清理失败：' + e.message); }
+};
+
+function demoTrash() {
+  return [{ path: '2026/11/06/VID_20261106_142002.mp4', name: 'VID_20261106_142002.mp4', size: 184000000, type: 'video', mtime: Date.parse('2026-11-06T14:20:02'), date: '2026-11-06' }];
+}
+async function loadTrash() {
+  if (DEMO) { trashItems = demoTrash(); renderTrash(); return; }
+  if (currentRole !== 'admin' || !token) return;
+  try { const r = await api('/api/trash'); trashItems = r.files || []; renderTrash(); }
+  catch (e) { $('trashGrid').innerHTML = '<div class="empty">读取失败：' + e.message + '</div>'; }
+}
+function renderTrash() {
+  const box = $('trashGrid'); box.innerHTML = '';
+  if (!trashItems.length) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">回收站是空的</div>'; return; }
+  trashItems.forEach(f => {
+    const d = document.createElement('div'); d.className = 'titem';
+    const th = document.createElement('div'); th.className = 'tthumb';
+    if (DEMO) th.style.background = 'linear-gradient(135deg,#BFCEDD,#D6CFE0)';
+    else if (f.type === 'image') { const im = document.createElement('img'); im.dataset.src = mediaURL('.trash/' + f.path); im.alt = f.name; th.appendChild(im); }
+    else th.innerHTML = '<div class="ph" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9AA8BC"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:26px;height:26px"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg></div>';
+    const n = document.createElement('div'); n.className = 'tname'; n.textContent = f.name;
+    const acts = document.createElement('div'); acts.className = 'tacts';
+    const b1 = document.createElement('button'); b1.textContent = '恢复'; b1.onclick = async () => {
+      if (DEMO) { toast('演示预览，不会真的恢复'); return; }
+      try { await api('/api/trash-restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: f.path }) });
+        toast('已恢复到相册'); loadTrash(); loadHistory(); loadHeroCount(); galleryFiles = []; }
+      catch (e) { toast('恢复失败：' + e.message); }
+    };
+    const b2 = document.createElement('button'); b2.className = 'del'; b2.textContent = '彻底删'; b2.onclick = async () => {
+      if (!(await ask('彻底删除', '「' + f.name + '」将被永久删除，无法恢复。', [{ label: '取消', value: false }, { label: '永久删除', value: true, kind: 'danger2' }]))) return;
+      if (DEMO) { toast('演示预览，不会真的删除'); return; }
+      try { await api('/api/trash-delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: f.path }) });
+        toast('已彻底删除'); loadTrash(); loadHistory(); }
+      catch (e) { toast('删除失败：' + e.message); }
+    };
+    acts.appendChild(b1); acts.appendChild(b2);
+    d.appendChild(th); d.appendChild(n); d.appendChild(acts); box.appendChild(d);
+  });
+  observeLazy();
+}
+$('trashRefresh').onclick = loadTrash;
+$('trashEmpty').onclick = async () => {
+  if (!trashItems.length) { toast('回收站已经是空的'); return; }
+  if (!(await ask('清空回收站', '这 ' + trashItems.length + ' 个文件会被永久删除，无法恢复。', [{ label: '取消', value: false }, { label: '确认清空', value: true, kind: 'danger2' }]))) return;
+  if (DEMO) { toast('演示预览，不会真的清空'); return; }
+  try { const r = await api('/api/trash-empty', { method: 'POST' }); toast('已清空 ' + r.removed + ' 个文件'); loadTrash(); loadHistory(); }
+  catch (e) { toast('清空失败：' + e.message); }
+};
+
+function setStat(t, k) { const el = $('setStat'); el.textContent = t || ''; el.className = 'upstat' + (k ? ' ' + k : ''); }
+const demoSettings = { uploadLimitKBs: 0, downloadLimitKBs: 0, skipExisting: true, slowMode: false, cleanEnabled: true, cleanIntervalDays: 1, cleanDays: 30, cleanHistory: true, cleanParts: true, cleanTmp: true, cleanBackups: false, cleanTrash: false };
+function fillSettings(c) {
+  $('setUpload').value = String(c.uploadLimitKBs || 0);
+  $('setDownload').value = String(c.downloadLimitKBs || 0);
+  $('setSkipExisting').checked = c.skipExisting !== false;
+  $('setSlowMode').checked = !!c.slowMode;
+  $('setCleanEnabled').checked = !!c.cleanEnabled;
+  $('setInterval').value = String(c.cleanIntervalDays || 1);
+  $('setCleanDays').value = String(c.cleanDays || 30);
+  $('setCleanHistory').checked = !!c.cleanHistory;
+  $('setCleanParts').checked = !!c.cleanParts;
+  $('setCleanTmp').checked = !!c.cleanTmp;
+  $('setCleanBackups').checked = !!c.cleanBackups;
+  $('setCleanTrash').checked = !!c.cleanTrash;
+  toggleCleanOpts();
+}
+function toggleCleanOpts() { $('cleanOpts').hidden = !$('setCleanEnabled').checked; }
+async function loadSettings() {
+  if (DEMO) { fillSettings(demoSettings); return; }
+  if (currentRole !== 'admin' || !token) return;
+  try { fillSettings(await api('/api/settings')); } catch (e) { setStat('读取设置失败：' + e.message, 'err'); }
+}
+function collectSettings() {
+  return {
+    uploadLimitKBs: parseInt($('setUpload').value, 10) || 0,
+    downloadLimitKBs: parseInt($('setDownload').value, 10) || 0,
+    skipExisting: $('setSkipExisting').checked,
+    slowMode: $('setSlowMode').checked,
+    cleanEnabled: $('setCleanEnabled').checked,
+    cleanIntervalDays: parseInt($('setInterval').value, 10) || 1,
+    cleanDays: parseInt($('setCleanDays').value, 10) || 30,
+    cleanHistory: $('setCleanHistory').checked,
+    cleanParts: $('setCleanParts').checked,
+    cleanTmp: $('setCleanTmp').checked,
+    cleanBackups: $('setCleanBackups').checked,
+    cleanTrash: $('setCleanTrash').checked
+  };
+}
+$('setCleanEnabled').addEventListener('change', toggleCleanOpts);
+$('setSave').onclick = async () => {
+  if (DEMO) { setStat('演示预览，不会真的保存', 'err'); return; }
+  try {
+    await api('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(collectSettings()) });
+    skipPolicy = $('setSkipExisting').checked; slowPolicy = $('setSlowMode').checked; renderSkipHint();
+    setStat('设置已保存，立即生效', 'ok'); toast('全局设置已保存');
+  } catch (e) { setStat('保存失败：' + e.message, 'err'); }
+};
+$('rebuildThumbs').onclick = async () => {
+  if (DEMO) { setStat('演示预览，不会真的重建', 'err'); return; }
+  if (rebuilding) return;
+  let files;
+  try { files = (await api('/api/list?fresh=1')).files || []; }
+  catch (e) { setStat('读取列表失败：' + e.message, 'err'); return; }
+  const todo = files.filter(f => !f.thumb);
+  if (!todo.length) { setStat('所有文件都已有预览图', 'ok'); return; }
+  if (!(await ask('重建缩略图', '将为 ' + todo.length + ' 个文件在本机生成预览图/视频封面，需要逐个读取原文件，可能耗时几分钟。继续？'))) return;
+  rebuilding = true;
+  $('rebuildThumbs').disabled = true;
+  let ok = 0, fail = 0;
+  for (let i = 0; i < todo.length; i++) {
+    const f = todo[i];
+    setStat('生成中 ' + (i + 1) + '/' + todo.length + '：' + f.name, '');
+    try {
+      const res = await fetch(mediaURL(f.path));
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const blob = await res.blob();
+      const thumb = f.type === 'video' ? await makeVideoThumb(blob, 1) : await makeImageThumb(blob);
+      if (thumb && await postThumb(f.path, thumb)) ok++; else fail++;
+    } catch (e) { fail++; }
+  }
+  rebuilding = false;
+  $('rebuildThumbs').disabled = false;
+  setStat('重建完成：成功 ' + ok + '，失败 ' + fail, fail ? 'err' : 'ok');
+  galleryFiles = []; if (currentView === 'gallery') loadGallery();
+};
+$('cleanNow').onclick = async () => {
+  if (DEMO) { setStat('演示预览，不会真的清理', 'err'); return; }
+  if (!(await ask('立即清理', '将按当前开关与保留天数，清理过期的记录、残留分片与临时文件。'))) return;
+  try {
+    const r = await api('/api/cleanup', { method: 'POST' });
+    setStat('已清理：记录 ' + r.history + ' 条 · 分片 ' + r.parts + ' 个 · 临时文件 ' + r.tmp + ' 个 · 备份 ' + r.backups + ' 个 · 回收站 ' + r.trash + ' 个', 'ok');
+    loadHistory(); loadTrash(); loadHeroCount();
+  } catch (e) { setStat('清理失败：' + e.message, 'err'); }
+};
+
+async function loadKnown() {
+  if (DEMO) return;
+  try { const r = await api('/api/list'); knownFiles = new Map((r.files || []).map(f => [f.name + '|' + f.size, f.path])); } catch (e) {}
+}
+async function loadUploadPolicy() {
+  if (DEMO) {
+    skipPolicy = demoSettings.skipExisting !== false;
+    slowPolicy = !!demoSettings.slowMode;
+    renderSkipHint(); return;
+  }
+  try {
+    const r = await api('/api/upload-policy');
+    skipPolicy = r.skipExisting !== false;
+    slowPolicy = !!r.slowMode;
+  } catch (e) {}
+  renderSkipHint();
+}
+function renderSkipHint() {
+  const el = $('skipHint'); if (!el) return;
+  const parts = [skipPolicy ? '已开启增量备份：U 盘上已有的照片会自动跳过' : '管理员已关闭增量备份：重复文件也会尝试上传'];
+  if (slowPolicy) parts.push('低速模式已开启，上传会稍慢');
+  el.textContent = parts.join(' · ');
+}
+
+applyLayout(preferredLayout());
+density = parseInt(localStorage.getItem('pb_density') || '0', 10) || 0;
+$('densitySel').value = String(density);
+renderResumeBar();
+if (DEMO || token) { showApp(); if (DEMO) switchView('gallery'); }
+else showLogin();
+</script>
+</body>
+</html>

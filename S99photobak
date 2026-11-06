@@ -1,0 +1,37 @@
+#!/bin/sh
+# S99photobak - bring up the photo backup after the USB stick is mounted.
+# Installed into /etc/init.d/ by install-autostart.sh.
+# This is the ONLY file added to the system partition; everything it runs
+# lives on the USB stick, so a firmware upgrade cannot lose the payload.
+NAS=/mnt/usb1_1/.nas
+CR=/var/spool/cron/crontabs
+(
+    i=0
+    while [ $i -lt 90 ]; do
+        [ -x "$NAS/photobak" ] && break
+        sleep 2
+        i=$((i + 1))
+    done
+    [ -x "$NAS/photobak" ] || exit 0
+
+    # /var is tmpfs, so rebuild the crontab on every boot. BusyBox crond
+    # refuses world-writable crontabs, and FAT mounts everything as 0777,
+    # hence the copy to tmpfs plus chmod 600.
+    mkdir -p "$CR"
+    cp "$NAS/crontabs/root" "$CR/root" 2>/dev/null
+    chmod 600 "$CR/root" 2>/dev/null
+    if ! ps | grep '[c]rond' >/dev/null 2>&1; then
+        crond -c "$CR" 2>/dev/null
+    fi
+
+    # A tiny watchdog loop as a second safety net: if crond is unavailable
+    # or the service dies, it is started again within a minute.
+    while true; do
+        "$NAS/start.sh"
+        sleep 60
+    done
+) >/dev/null 2>&1 &
+# The redirect above is essential: without it this immortal background
+# child keeps the caller's stdout open forever (interactive shells and
+# the boot rcS loop appear to hang). Service logs still go to
+# /var/photobak.log via start.sh.

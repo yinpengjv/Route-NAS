@@ -1,0 +1,15 @@
+* text=auto
+
+# Shell scripts must stay LF: CRLF breaks "#!/bin/sh" on the ONT.
+*.sh text eol=lf
+S99photobak text eol=lf
+dist/S99photobak text eol=lf
+dist/crontabs/root text eol=lf
+
+*.go text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.html text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.json text eol=lf

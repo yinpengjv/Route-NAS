@@ -1,0 +1,17 @@
+# build artifacts
+/photobak
+/dist/photobak
+*.exe
+*.test
+
+# runtime state and secrets - never commit these
+users.json
+secret
+settings.json
+history.jsonl
+*.log
+*.part
+
+# OS junk
+.DS_Store
+Thumbs.db
