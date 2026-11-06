@@ -300,7 +300,7 @@ body.desktop .selbar{bottom:16px}
       <h2>照片备份</h2>
       <p>登录以访问光猫 U 盘里的照片和视频</p>
       <form id="loginForm">
-        <div class="field"><label for="loginUser">账号</label><input id="loginUser" autocomplete="username" placeholder="user 或 admin"></div>
+        <div class="field"><label for="loginUser">账号</label><input id="loginUser" autocomplete="username" placeholder="请输入账号"></div>
         <div class="field"><label for="loginPass">密码</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="请输入密码"></div>
         <button class="loginbtn" type="submit" id="loginSubmit">登录</button>
       </form>
@@ -349,6 +349,7 @@ body.desktop .selbar{bottom:16px}
     <div class="acctmenu" id="acctMenu" hidden>
       <div class="amhead"><span id="amUser">—</span><span class="rolebadge" id="amRole"></span></div>
       <button id="amManage">管理面板</button>
+      <button id="amVault" hidden>私密相册</button>
       <button id="amLogout">退出登录</button>
     </div>
 
@@ -384,7 +385,6 @@ body.desktop .selbar{bottom:16px}
           <button id="stop" disabled>暂停</button>
           <button id="clear">清空</button>
         </div>
-        <label class="checkline" id="vaultUploadRow" hidden style="justify-content:center;margin-top:10px"><input type="checkbox" id="uploadToVault"> 上传到私密相册（不进入普通相册）</label>
         <div class="hint" id="skipHint" style="text-align:center;margin-top:6px"></div>
       </section>
       <div class="resumebar" id="resumeBar" hidden><span>↻</span><span id="resumeText"></span><button id="resumeClear">知道了</button></div>
@@ -406,7 +406,6 @@ body.desktop .selbar{bottom:16px}
           <select class="sel" id="sortSel"><option value="newest">拍摄时间 ↓</option><option value="oldest">拍摄时间 ↑</option><option value="largest">文件从大到小</option><option value="name">文件名</option></select>
           <select class="sel" id="densitySel"><option value="0">自动列数</option><option value="3">3 列</option><option value="4">4 列</option><option value="5">5 列</option><option value="6">6 列</option></select>
           <button class="chip" id="selectMode">多选</button>
-          <button class="chip" id="openVault" hidden>私密相册</button>
           <button class="chip" id="refreshGal">刷新</button>
         </div>
         <div class="datepick" id="datePick" hidden>
@@ -428,7 +427,9 @@ body.desktop .selbar{bottom:16px}
       <div class="managehead"><button id="vaultBack">‹ 返回相册</button><h2>私密相册</h2></div>
       <section class="card">
         <div class="cardhead"><span>私密相册 · 仅管理员可见</span><span style="display:flex;gap:6px"><button class="upbtn" id="vaultUpload">上传到这里</button><button class="upbtn" id="vaultRefresh">刷新</button></span></div>
+        <input type="file" id="vaultFile" multiple accept="image/*,video/*" style="display:none">
         <div class="hint" style="margin-top:10px">文件存放在 U 盘的 <b>.private/</b> 目录，普通账号的相册里完全看不到，也读不到原图与预览图；只有管理员登录后才能查看、上传、移出。</div>
+        <div class="upstat" id="vaultStat"></div>
         <div class="trashgrid" id="vaultGrid"></div>
       </section>
     </div>
@@ -583,7 +584,6 @@ let currentView = 'upload', currentMTab = 'device';
 let queue = [], running = false, stopped = false, wakeLock = null;
 let skipPolicy = true;  // admin-configured: skip files already on the stick
 let slowPolicy = false; // admin-configured: pause 150ms between upload chunks
-let uploadVault = false; // admin: this batch goes into .private/ instead of the gallery
 let rebuilding = false;
 let galleryFiles = [], galleryFilter = 'all', yearFilter = 'all', monthFilter = 'all', searchText = '', sortMode = 'newest', density = 0;
 let knownFiles = new Map(), selectMode = false, selected = new Set();
@@ -817,8 +817,7 @@ function renderAccount() {
   $('sideManage').hidden = !adm;
   $('amManage').hidden = !adm;
   $('sideVault').hidden = !adm;
-  $('openVault').hidden = !adm;
-  $('vaultUploadRow').hidden = !adm;
+  $('amVault').hidden = !adm;
   document.querySelectorAll('.mtab').forEach(t => {
     const adminOnly = t.dataset.mtab !== 'device';
     t.hidden = adminOnly && !adm;
@@ -1018,7 +1017,7 @@ function renderQueueStatsOnly() {
   $('queueStats').textContent = queue.length ? ('共 ' + queue.length + ' 个文件 · ' + parts.join(' · ')) : '';
 }
 async function keepAwake() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
-function initBody(q) { return JSON.stringify({ name: q.file.name, size: q.file.size, mtime: q.file.lastModified || Date.now(), vault: uploadVault }); }
+function initBody(q) { return JSON.stringify({ name: q.file.name, size: q.file.size, mtime: q.file.lastModified || Date.now() }); }
 async function noteEvent(action, q, result) {
   if (DEMO || !token) return;
   try {
@@ -1668,18 +1667,53 @@ function renderVault() {
 }
 $('vaultRefresh').onclick = loadVault;
 $('vaultBack').onclick = () => switchView('gallery');
-$('openVault').onclick = () => switchView('vault');
-$('vaultUpload').onclick = () => {
-  uploadVault = true;
-  $('uploadToVault').checked = true;
-  renderSkipHint(); loadKnown();
-  switchView('upload');
-  toast('接下来选择的文件会存入私密相册');
+$('amVault').onclick = () => { $('acctMenu').hidden = true; switchView('vault'); };
+
+// Upload straight into the private album: the vault page owns its own queue,
+// so nothing about it shows up on the normal upload screen.
+let vaultBusy = false;
+$('vaultUpload').onclick = () => { if (!vaultBusy) $('vaultFile').click(); };
+$('vaultFile').onchange = async e => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  if (files.length) await uploadToVault(files);
 };
-$('uploadToVault').onchange = e => {
-  uploadVault = e.target.checked;
-  renderSkipHint(); loadKnown();
-};
+function vaultStat(t, k) { const el = $('vaultStat'); el.textContent = t || ''; el.className = 'upstat' + (k ? ' ' + k : ''); }
+async function uploadToVault(files) {
+  if (DEMO) { vaultStat('演示预览，不会真的上传', 'err'); return; }
+  vaultBusy = true;
+  const total = files.length;
+  let done = 0, failed = 0;
+  for (let i = 0; i < total; i++) {
+    const file = files[i];
+    const tag = '(' + (i + 1) + '/' + total + ') '
+    try {
+      vaultStat(tag + '连接中：' + file.name);
+      const meta = { name: file.name, size: file.size, mtime: file.lastModified || Date.now(), vault: true };
+      let init = await api('/api/init', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(meta) });
+      if (init.done) { done++; continue; }
+      let offset = init.uploaded;
+      const id = init.id;
+      while (offset < file.size) {
+        const end = Math.min(offset + CHUNK, file.size);
+        offset = (await api('/api/chunk?id=' + encodeURIComponent(id) + '&offset=' + offset,
+          { method: 'PUT', body: file.slice(offset, end) })).uploaded;
+        vaultStat(tag + Math.round(offset / file.size * 100) + '%：' + file.name);
+      }
+      const fin = await api('/api/finish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+      done++;
+      try {
+        vaultStat(tag + '生成预览：' + file.name);
+        const isVideo = (file.type || '').indexOf('video') >= 0;
+        const thumb = isVideo ? await makeVideoThumb(file, 1) : await makeImageThumb(file);
+        if (thumb && fin.path) await postThumb(fin.path, thumb);
+      } catch (e) {}
+    } catch (err) { failed++; }
+  }
+  vaultStat('完成 ' + done + ' 个' + (failed ? '，失败 ' + failed + ' 个' : ''), failed ? 'err' : 'ok');
+  vaultBusy = false;
+  loadVault(); loadHeroCount(); loadHistory();
+}
 
 function setStat(t, k) { const el = $('setStat'); el.textContent = t || ''; el.className = 'upstat' + (k ? ' ' + k : ''); }
 const demoSettings = { uploadLimitKBs: 0, downloadLimitKBs: 0, skipExisting: true, slowMode: false, cleanEnabled: true, cleanIntervalDays: 1, cleanDays: 30, cleanHistory: true, cleanParts: true, cleanTmp: true, cleanBackups: false, cleanTrash: false };
@@ -1781,8 +1815,7 @@ $('cleanNow').onclick = async () => {
 
 async function loadKnown() {
   if (DEMO) return;
-  // In vault mode "already backed up" means already in the private album.
-  try { const r = await api(uploadVault ? '/api/vault' : '/api/list'); knownFiles = new Map((r.files || []).map(f => [f.name + '|' + f.size, f.path])); } catch (e) {}
+  try { const r = await api('/api/list'); knownFiles = new Map((r.files || []).map(f => [f.name + '|' + f.size, f.path])); } catch (e) {}
 }
 async function loadUploadPolicy() {
   if (DEMO) {
@@ -1801,7 +1834,6 @@ function renderSkipHint() {
   const el = $('skipHint'); if (!el) return;
   const parts = [skipPolicy ? '已开启增量备份：U 盘上已有的照片会自动跳过' : '管理员已关闭增量备份：重复文件也会尝试上传'];
   if (slowPolicy) parts.push('低速模式已开启，上传会稍慢');
-  if (uploadVault) parts.push('本批将存入私密相册，不会出现在普通相册');
   el.textContent = parts.join(' · ');
 }
 
