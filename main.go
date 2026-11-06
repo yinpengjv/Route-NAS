@@ -34,7 +34,7 @@ const maxChunk = 4 << 20 // server-side cap for one PUT, browser sends 2 MiB
 
 // Bump this whenever a new binary is built; /api/version exposes it and
 // /api/update uses "-version" to prove a candidate binary can actually run.
-const buildTag = "2026-11-06.8"
+const buildTag = "2026-11-06.9"
 
 // The ONT has no reliable /etc/localtime. Pin archive dates to Beijing time
 // so a photo taken just after midnight does not land in the previous UTC day.
@@ -213,6 +213,7 @@ type server struct {
 	dir         string
 	tmpDir      string
 	trashDir    string
+	vaultDir    string
 	secret      []byte
 	accounts    map[string]account
 	writeMu     sync.Mutex // serialize USB writes, a flash stick hates concurrency
@@ -317,8 +318,15 @@ func main() {
 	if err := os.MkdirAll(trashDir, 0755); err != nil {
 		log.Fatal("trash dir: ", err)
 	}
+	// The private album lives beside the archive in a dot directory, so the
+	// gallery walk skips it and normal accounts never see the paths at all.
+	// Only an admin session can list, view or move files in or out of it.
+	vaultDir := filepath.Join(*dir, ".private")
+	if err := os.MkdirAll(vaultDir, 0755); err != nil {
+		log.Fatal("vault dir: ", err)
+	}
 
-	s := &server{dir: *dir, tmpDir: tmpDir, trashDir: trashDir, secret: secret,
+	s := &server{dir: *dir, tmpDir: tmpDir, trashDir: trashDir, vaultDir: vaultDir, secret: secret,
 		accounts: accounts, jobs: make(map[string]*job),
 		mediaSem: make(chan struct{}, 4), cfg: loadSettings()}
 
@@ -353,6 +361,10 @@ func main() {
 	mux.HandleFunc("/api/trash-restore", s.trashRestore)
 	mux.HandleFunc("/api/trash-delete", s.trashDelete)
 	mux.HandleFunc("/api/trash-empty", s.trashEmpty)
+	mux.HandleFunc("/api/vault", s.vaultList)
+	mux.HandleFunc("/api/vault-move", s.vaultMove)
+	mux.HandleFunc("/api/vault-restore", s.vaultRestore)
+	mux.HandleFunc("/api/vault-delete", s.vaultDelete)
 	mux.HandleFunc("/api/history", s.history)
 	mux.HandleFunc("/api/history-event", s.historyEvent)
 	mux.HandleFunc("/api/history-clear", s.historyClear)
@@ -911,7 +923,20 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "missing f", http.StatusBadRequest)
 		return
 	}
-	full, err := s.resolveMedia(rel)
+	// Vault playback is admin-only and must be asked for explicitly, so a
+	// leaked relative path is useless to a normal account.
+	wantVault := r.URL.Query().Get("vault") == "1"
+	if wantVault && s.roleOf(r) != "admin" {
+		http.Error(w, "无权访问私密相册", http.StatusForbidden)
+		return
+	}
+	var full string
+	var err error
+	if wantVault {
+		full, err = s.resolveVault(rel)
+	} else {
+		full, err = s.resolveMedia(rel)
+	}
 	if err != nil {
 		http.Error(w, "bad path", http.StatusBadRequest)
 		return
@@ -927,7 +952,7 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f, err := os.Open(full)
-	if err != nil {
+	if err != nil && !wantVault {
 		// A deleted photo still lives in .trash under the very same relative
 		// path, so history thumbnails and viewers keep working after deletion.
 		if t, e := s.resolveTrash(rel); e == nil {
@@ -1152,6 +1177,12 @@ func (s *server) thumb(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
+		// Posters of private-album items keep the archive's relative path, so
+		// they would otherwise be readable by any logged-in account.
+		if s.roleOf(r) != "admin" && s.vaultHolds(r.URL.Query().Get("f")) {
+			http.NotFound(w, r)
+			return
+		}
 		f, err := os.Open(full)
 		if err != nil {
 			http.NotFound(w, r)
@@ -1220,6 +1251,208 @@ func (s *server) resolveTrash(rel string) (string, error) {
 	return full, nil
 }
 
+// ---- Private album --------------------------------------------------------
+// A second dot directory, .private/, mirrors the archive. The gallery walk
+// never descends into a dot directory, media needs an admin session plus an
+// explicit vault=1 flag, and posters are gated the same way, so a normal
+// account cannot list, open or even guess at a private item.
+
+func (s *server) resolveVault(rel string) (string, error) {
+	clean := filepath.Clean(filepath.FromSlash(rel))
+	if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(os.PathSeparator)) {
+		return "", fmt.Errorf("bad path")
+	}
+	root, err := filepath.Abs(s.vaultDir)
+	if err != nil {
+		return "", err
+	}
+	full, err := filepath.Abs(filepath.Join(root, clean))
+	if err != nil {
+		return "", err
+	}
+	if !strings.HasPrefix(full, root+string(os.PathSeparator)) {
+		return "", fmt.Errorf("bad path")
+	}
+	if mediaType(filepath.Base(full)) == "" {
+		return "", fmt.Errorf("not a media file")
+	}
+	return full, nil
+}
+
+// vaultHolds is true when the path is no longer part of the public archive but
+// does exist in the private album.
+func (s *server) vaultHolds(rel string) bool {
+	if rel == "" {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(s.dir, filepath.FromSlash(filepath.Clean(rel)))); err == nil {
+		return false
+	}
+	v, err := s.resolveVault(rel)
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(v)
+	return err == nil
+}
+
+func (s *server) vaultList(w http.ResponseWriter, r *http.Request) {
+	if !s.adminOnly(w, r, "查看私密相册") {
+		return
+	}
+	files := make([]mediaFile, 0, 32)
+	filepath.Walk(s.vaultDir, func(p string, info os.FileInfo, err error) error {
+		if err != nil || info == nil || info.IsDir() {
+			return nil
+		}
+		typ := mediaType(info.Name())
+		if typ == "" {
+			return nil
+		}
+		rel, e := filepath.Rel(s.vaultDir, p)
+		if e != nil || strings.HasPrefix(rel, "..") {
+			return nil
+		}
+		mt := info.ModTime().UnixNano() / int64(time.Millisecond)
+		_, te := os.Stat(filepath.Join(s.dir, ".thumbs", filepath.FromSlash(rel)))
+		files = append(files, mediaFile{
+			Path: filepath.ToSlash(rel), Name: info.Name(), Size: info.Size(),
+			MTime: mt, Type: typ,
+			Date:  time.Unix(0, mt*int64(time.Millisecond)).In(beijing).Format("2006-01-02"),
+			Thumb: te == nil,
+		})
+		return nil
+	})
+	sort.Slice(files, func(i, j int) bool { return files[i].MTime > files[j].MTime })
+	writeJSON(w, 200, map[string]interface{}{"files": files, "total": len(files)})
+}
+
+func decodePaths(w http.ResponseWriter, r *http.Request) ([]string, bool) {
+	var req struct {
+		Paths []string `json:"paths"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil || len(req.Paths) == 0 {
+		writeJSON(w, 400, map[string]string{"error": "请求格式错误"})
+		return nil, false
+	}
+	return req.Paths, true
+}
+
+// vaultMove hides a batch of archive files. Moving keeps the relative path so
+// restoring is a plain rename; a name clash in the vault gets a -1 suffix, and
+// the cached poster follows the new name.
+func (s *server) vaultMove(w http.ResponseWriter, r *http.Request) {
+	if !s.adminOnly(w, r, "移动文件到私密相册") {
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	paths, good := decodePaths(w, r)
+	if !good {
+		return
+	}
+	moved, failed := 0, 0
+	for _, rel := range paths {
+		full, err := s.resolveMedia(rel)
+		if err != nil {
+			failed++
+			continue
+		}
+		dest := uniqueDest(filepath.Join(s.vaultDir, filepath.FromSlash(filepath.Clean(rel))))
+		if err := os.MkdirAll(filepath.Dir(dest), 0755); err != nil {
+			failed++
+			continue
+		}
+		if err := os.Rename(full, dest); err != nil {
+			failed++
+			continue
+		}
+		if destRel, e := filepath.Rel(s.vaultDir, dest); e == nil {
+			s.moveThumb(rel, destRel)
+		}
+		moved++
+	}
+	if moved > 0 {
+		s.invalidateList()
+		s.noteHistory(r, "vault", strconv.Itoa(moved)+" 个文件", "", "hidden", 0, "")
+	}
+	writeJSON(w, 200, map[string]interface{}{"moved": moved, "failed": failed})
+}
+
+func (s *server) vaultRestore(w http.ResponseWriter, r *http.Request) {
+	if !s.adminOnly(w, r, "移出私密相册") {
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	paths, good := decodePaths(w, r)
+	if !good {
+		return
+	}
+	moved, failed := 0, 0
+	for _, rel := range paths {
+		src, err := s.resolveVault(rel)
+		if err != nil {
+			failed++
+			continue
+		}
+		dest := uniqueDest(filepath.Join(s.dir, filepath.FromSlash(filepath.Clean(rel))))
+		if err := os.MkdirAll(filepath.Dir(dest), 0755); err != nil {
+			failed++
+			continue
+		}
+		if err := os.Rename(src, dest); err != nil {
+			failed++
+			continue
+		}
+		if newRel, e := filepath.Rel(s.dir, dest); e == nil {
+			s.moveThumb(rel, newRel)
+		}
+		moved++
+	}
+	if moved > 0 {
+		s.invalidateList()
+		s.noteHistory(r, "vault-restore", strconv.Itoa(moved)+" 个文件", "", "ok", 0, "")
+	}
+	writeJSON(w, 200, map[string]interface{}{"moved": moved, "failed": failed})
+}
+
+func (s *server) vaultDelete(w http.ResponseWriter, r *http.Request) {
+	if !s.adminOnly(w, r, "彻底删除私密文件") {
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	paths, good := decodePaths(w, r)
+	if !good {
+		return
+	}
+	deleted, failed := 0, 0
+	for _, rel := range paths {
+		full, err := s.resolveVault(rel)
+		if err != nil {
+			failed++
+			continue
+		}
+		if err := os.Remove(full); err != nil {
+			failed++
+			continue
+		}
+		s.dropThumb(rel)
+		deleted++
+	}
+	if deleted > 0 {
+		s.noteHistory(r, "vault-purge", strconv.Itoa(deleted)+" 个文件", "", "ok", 0, "")
+	}
+	writeJSON(w, 200, map[string]interface{}{"deleted": deleted, "failed": failed})
+}
+
 func uniqueDest(dest string) string {
 	if _, err := os.Stat(dest); err != nil {
 		return dest
@@ -1235,6 +1468,40 @@ func uniqueDest(dest string) string {
 	return fmt.Sprintf("%s-%d%s", base, time.Now().UnixNano(), ext)
 }
 
+// moveThumb carries the cached preview along when a file is renamed between
+// the archive and the recycle bin, so the trash grid and the gallery both keep
+// showing a real preview instead of an empty box.
+func (s *server) moveThumb(fromRel, toRel string) {
+	fromRel = filepath.ToSlash(filepath.Clean(filepath.FromSlash(fromRel)))
+	toRel = filepath.ToSlash(filepath.Clean(filepath.FromSlash(toRel)))
+	if fromRel == toRel {
+		return
+	}
+	src, err := s.thumbPath(fromRel)
+	if err != nil {
+		return
+	}
+	if _, err := os.Stat(src); err != nil {
+		return
+	}
+	dst, err := s.thumbPath(toRel)
+	if err != nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
+		return
+	}
+	if err := os.Rename(src, dst); err != nil {
+		os.Remove(src)
+	}
+}
+
+func (s *server) dropThumb(rel string) {
+	if p, err := s.thumbPath(rel); err == nil {
+		os.Remove(p)
+	}
+}
+
 func (s *server) moveToTrash(rel string) (string, error) {
 	full, err := s.resolveMedia(rel)
 	if err != nil {
@@ -1246,6 +1513,9 @@ func (s *server) moveToTrash(rel string) (string, error) {
 	}
 	if err := os.Rename(full, dest); err != nil {
 		return "", err
+	}
+	if destRel, e := filepath.Rel(s.trashDir, dest); e == nil {
+		s.moveThumb(rel, destRel)
 	}
 	return dest, nil
 }
@@ -1287,10 +1557,14 @@ func (s *server) trashList(w http.ResponseWriter, r *http.Request) {
 			return nil
 		}
 		mt := info.ModTime().UnixNano() / int64(time.Millisecond)
+		// The stored poster/thumbnail keeps the original relative path, so a
+		// trashed file still previews without re-reading the original bytes.
+		_, te := os.Stat(filepath.Join(s.dir, ".thumbs", filepath.FromSlash(rel)))
 		files = append(files, mediaFile{
 			Path: filepath.ToSlash(rel), Name: info.Name(), Size: info.Size(),
 			MTime: mt, Type: typ,
-			Date: time.Unix(0, mt*int64(time.Millisecond)).In(beijing).Format("2006-01-02"),
+			Date:  time.Unix(0, mt*int64(time.Millisecond)).In(beijing).Format("2006-01-02"),
+			Thumb: te == nil,
 		})
 		return nil
 	})
@@ -1337,6 +1611,7 @@ func (s *server) trashRestore(w http.ResponseWriter, r *http.Request) {
 	}
 	s.invalidateList()
 	newRel, _ := filepath.Rel(s.dir, dest)
+	s.moveThumb(rel, filepath.ToSlash(newRel))
 	s.noteHistory(r, "restore", filepath.Base(dest), mediaType(dest), "ok", 0, filepath.ToSlash(newRel))
 	writeJSON(w, 200, map[string]interface{}{"ok": true, "path": filepath.ToSlash(newRel)})
 }
@@ -1363,6 +1638,7 @@ func (s *server) trashDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.noteHistory(r, "purge", filepath.Base(full), mediaType(full), "ok", 0, rel)
+	s.dropThumb(rel)
 	writeJSON(w, 200, map[string]interface{}{"ok": true})
 }
 
@@ -1378,6 +1654,11 @@ func (s *server) trashEmpty(w http.ResponseWriter, r *http.Request) {
 	filepath.Walk(s.trashDir, func(p string, info os.FileInfo, err error) error {
 		if err == nil && info != nil && !info.IsDir() && mediaType(info.Name()) != "" {
 			count++
+			// Drop the cached poster of every purged file too, otherwise the
+			// .thumbs folder would keep growing with orphaned JPEGs.
+			if rel, e := filepath.Rel(s.trashDir, p); e == nil {
+				s.dropThumb(rel)
+			}
 		}
 		return nil
 	})
@@ -1982,6 +2263,7 @@ func (s *server) maybeCleanup() {
 // returns immediately without touching a single file.
 func (s *server) runCleanup() cleanupReport {
 	var rep cleanupReport
+	var found cleanupReport // what the read-only scan saw; rep counts real deletions
 	cfg := s.getSettings()
 	if !cfg.CleanEnabled {
 		return rep
@@ -2000,14 +2282,14 @@ func (s *server) runCleanup() cleanupReport {
 				out = append(out, line)
 			}
 		}
-		rep.History = len(lines) - len(out)
+		found.History = len(lines) - len(out)
 		histPath, histOut = p, out
 		s.histMu.Unlock()
 	}
 	if cfg.CleanParts {
 		filepath.Walk(s.tmpDir, func(p string, info os.FileInfo, err error) error {
 			if err == nil && info != nil && !info.IsDir() && strings.HasSuffix(p, ".part") && info.ModTime().Before(cutoff) {
-				rep.Parts++
+				found.Parts++
 			}
 			return nil
 		})
@@ -2026,35 +2308,35 @@ func (s *server) runCleanup() cleanupReport {
 			continue
 		}
 		if info, err := e.Info(); err == nil && info.ModTime().Before(cutoff) {
-			rep.Tmp++
+			found.Tmp++
 		}
 	}
 	if cfg.CleanBackups {
 		if st, err := os.Stat(selfPath() + ".bak"); err == nil && st.ModTime().Before(cutoff) {
-			rep.Backups++
+			found.Backups++
 		}
 	}
 	if cfg.CleanTrash {
 		filepath.Walk(s.trashDir, func(p string, info os.FileInfo, err error) error {
 			if err == nil && info != nil && !info.IsDir() && info.ModTime().Before(cutoff) && mediaType(info.Name()) != "" {
-				rep.Trash++
+				found.Trash++
 			}
 			return nil
 		})
 	}
-	if rep.total() == 0 {
+	if found.total() == 0 {
 		return rep
 	}
-	if cfg.CleanHistory && histPath != "" && rep.History > 0 {
-		if writeHistoryLines(histPath, histOut) != nil {
-			rep.History = 0
+	if cfg.CleanHistory && histPath != "" && found.History > 0 {
+		if writeHistoryLines(histPath, histOut) == nil {
+			rep.History = found.History
 		}
 	}
 	if cfg.CleanParts {
 		filepath.Walk(s.tmpDir, func(p string, info os.FileInfo, err error) error {
 			if err == nil && info != nil && !info.IsDir() && strings.HasSuffix(p, ".part") && info.ModTime().Before(cutoff) {
 				if os.Remove(p) == nil {
-					rep.Parts--
+					rep.Parts++
 				}
 			}
 			return nil
@@ -2071,7 +2353,7 @@ func (s *server) runCleanup() cleanupReport {
 		info, err := e.Info()
 		if err == nil && info.ModTime().Before(cutoff) {
 			if os.Remove(filepath.Join(dir, n)) == nil {
-				rep.Tmp--
+				rep.Tmp++
 			}
 		}
 	}
@@ -2079,7 +2361,7 @@ func (s *server) runCleanup() cleanupReport {
 		bak := selfPath() + ".bak"
 		if st, err := os.Stat(bak); err == nil && st.ModTime().Before(cutoff) {
 			if os.Remove(bak) == nil {
-				rep.Backups--
+				rep.Backups++
 			}
 		}
 	}
@@ -2087,7 +2369,10 @@ func (s *server) runCleanup() cleanupReport {
 		filepath.Walk(s.trashDir, func(p string, info os.FileInfo, err error) error {
 			if err == nil && info != nil && !info.IsDir() && info.ModTime().Before(cutoff) && mediaType(info.Name()) != "" {
 				if os.Remove(p) == nil {
-					rep.Trash--
+					if rel, e := filepath.Rel(s.trashDir, p); e == nil {
+						s.dropThumb(rel)
+					}
+					rep.Trash++
 				}
 			}
 			return nil

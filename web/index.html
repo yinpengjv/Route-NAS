@@ -133,10 +133,9 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand)}
 .chip{border:1px solid var(--line2);background:var(--surface);color:var(--muted);border-radius:999px;padding:6px 13px;font-size:12px;font-weight:500;white-space:nowrap}
 .chip.active{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
 .sel{border:1px solid var(--line2);background:var(--surface);color:var(--muted);border-radius:var(--r2);height:34px;padding:0 8px;font-size:12px;max-width:118px}
-.months{display:flex;gap:6px;overflow-x:auto;padding:11px 0 2px;scrollbar-width:none}
-.months::-webkit-scrollbar{display:none}
-.month{flex:none;border:1px solid var(--line2);background:var(--surface);color:var(--muted);border-radius:999px;padding:5px 12px;font-size:11.5px;white-space:nowrap}
-.month.active{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.datepick{display:flex;gap:7px;align-items:center;padding:11px 0 2px}
+.datepick .sel{max-width:none;min-width:104px}
+.datepick .sel.on{border-color:var(--brand);color:var(--brand);font-weight:600;background:var(--brand-soft)}
 .filtersum{margin-top:10px;background:var(--brand-soft);border-radius:var(--r2);padding:9px 12px;display:flex;align-items:center;gap:10px;font-size:11.5px;font-weight:600;color:var(--brand)}
 .filtersum span{flex:1;min-width:0}
 .filtersum button{border:0;background:var(--surface);color:var(--brand);border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:600;flex:none}
@@ -200,6 +199,9 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand)}
 .titem{border:1px solid var(--line);border-radius:var(--r2);overflow:hidden;background:var(--surface)}
 .tthumb{aspect-ratio:1;background:#E9E5DE;position:relative}
 .tthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.tthumb video{width:100%;height:100%;object-fit:cover;display:block;background:#E4E9F0}
+.tthumb .vt{position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:rgba(27,34,51,.62);display:flex;align-items:center;justify-content:center}
+.tthumb .vt svg{width:10px;height:10px;fill:#fff}
 .tname{font-size:10.5px;padding:7px 8px 3px;word-break:break-all;line-height:1.35;max-height:32px;overflow:hidden}
 .tacts{display:flex;gap:5px;padding:5px 8px 8px}
 .tacts button{flex:1;border:1px solid var(--line2);background:var(--surface);border-radius:7px;padding:5px 2px;font-size:10.5px;font-weight:600;color:var(--brand)}
@@ -403,14 +405,17 @@ body.desktop .selbar{bottom:16px}
           <button class="chip" id="selectMode">多选</button>
           <button class="chip" id="refreshGal">刷新</button>
         </div>
-        <div class="months" id="months" hidden></div>
+        <div class="datepick" id="datePick" hidden>
+          <select class="sel" id="yearSel" aria-label="按年份筛选"><option value="all">全部年份</option></select>
+          <select class="sel" id="monthSel" aria-label="按月份筛选"><option value="all">全部月份</option></select>
+        </div>
         <div class="filtersum" id="filterSummary" hidden><span id="filterText"></span><button id="clearFilters">清除筛选</button></div>
         <div class="mini" id="galCount" style="margin-top:10px"></div>
       </div>
       <div id="gallery"></div>
       <div class="selbar" id="selBar" hidden>
         <span id="selCount">已选 0 项</span>
-        <button id="selAll">全选</button><button id="selCancel">取消</button><button id="selDelete">删除选中</button>
+        <button id="selAll">全选</button><button id="selCancel">取消</button><button id="selPrivate" hidden>移入私密相册</button><button id="selDelete">删除选中</button>
       </div>
       <div class="hint">缩略图由手机浏览器渲染，光猫不做转码。视频点开查看器才加载，避免同时读取多个大文件。HEIC、MKV、AVI 等格式可能无法在线预览，可下载原文件。</div>
     </div>
@@ -422,6 +427,7 @@ body.desktop .selbar{bottom:16px}
         <button class="mtab" data-mtab="update">程序更新</button>
         <button class="mtab" data-mtab="history">上传记录</button>
         <button class="mtab" data-mtab="trash">回收站</button>
+        <button class="mtab" data-mtab="private" id="tabPrivate">私密相册</button>
         <button class="mtab" data-mtab="settings">设置</button>
       </div>
       <section class="card" id="mDevice">
@@ -464,6 +470,11 @@ body.desktop .selbar{bottom:16px}
         <div class="cardhead"><span>回收站 · 仅管理员</span><span style="display:flex;gap:6px"><button class="upbtn danger" id="trashEmpty">清空回收站</button><button class="upbtn" id="trashRefresh">刷新</button></span></div>
         <div class="hint" style="margin-top:10px">删除的照片先移到这里，可随时恢复；彻底删除或清空后不可找回。上传记录里的预览图在回收站期间仍然可用。</div>
         <div class="trashgrid" id="trashGrid"></div>
+      </section>
+      <section class="card" id="mPrivate" hidden>
+        <div class="cardhead"><span>私密相册 · 仅管理员</span><span style="display:flex;gap:6px"><button class="upbtn" id="vaultRefresh">刷新</button></span></div>
+        <div class="hint" style="margin-top:10px">在相册里多选后点「移入私密相册」即可收藏到这里。文件实际存放在 U 盘的 <b>.private/</b> 目录，普通账号的相册里完全看不到，也读不到原图与预览图；只有管理员登录后才能查看和移出。</div>
+        <div class="trashgrid" id="vaultGrid"></div>
       </section>
       <section class="card" id="mSettings" hidden>
         <div class="cardhead"><span>全局设置 · 仅管理员</span><span class="verpill">保存在 U 盘</span></div>
@@ -564,7 +575,7 @@ let queue = [], running = false, stopped = false, wakeLock = null;
 let skipPolicy = true;  // admin-configured: skip files already on the stick
 let slowPolicy = false; // admin-configured: pause 150ms between upload chunks
 let rebuilding = false;
-let galleryFiles = [], galleryFilter = 'all', monthFilter = 'all', searchText = '', sortMode = 'newest', density = 0;
+let galleryFiles = [], galleryFilter = 'all', yearFilter = 'all', monthFilter = 'all', searchText = '', sortMode = 'newest', density = 0;
 let knownFiles = new Map(), selectMode = false, selected = new Set();
 let historyItems = [], trashItems = [], viewerIndex = -1, viewerSource = null;
 let zoom = 1, panX = 0, panY = 0, infoExpanded = false, infoExtra = '', gesture = null;
@@ -623,7 +634,7 @@ async function api(url, opts, skipAuth) {
   if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
   return data;
 }
-function mediaURL(f, dl) { return '/api/media?f=' + encodeURIComponent(f) + '&s=' + encodeURIComponent(token) + (dl ? '&dl=1' : ''); }
+function mediaURL(f, dl, vault) { return '/api/media?f=' + encodeURIComponent(f) + '&s=' + encodeURIComponent(token) + (dl ? '&dl=1' : '') + (vault ? '&vault=1' : ''); }
 function thumbURL(f) { return '/api/thumb?f=' + encodeURIComponent(f) + '&s=' + encodeURIComponent(token); }
 const THUMB_W = 320;
 const MEDIA_CONCURRENCY = 4;
@@ -726,7 +737,7 @@ $('densitySel').onchange = e => {
   renderGallery();
 };
 $('sortSel').onchange = e => { sortMode = e.target.value; renderGallery(); };
-$('searchInput').oninput = e => { searchText = e.target.value.trim(); renderMonths(); renderGallery(); };
+$('searchInput').oninput = e => { searchText = e.target.value.trim(); renderDateFilter(); renderGallery(); };
 
 function renderSys(s) {
   lastSys = s;
@@ -857,10 +868,11 @@ function switchManage(t) {
   const adm = currentRole === 'admin';
   if (!adm && t !== 'device') t = 'device';
   currentMTab = t;
-  ['device', 'update', 'history', 'trash', 'settings'].forEach(k => { $('m' + k.charAt(0).toUpperCase() + k.slice(1)).hidden = k !== t; });
+  ['device', 'update', 'history', 'trash', 'private', 'settings'].forEach(k => { $('m' + k.charAt(0).toUpperCase() + k.slice(1)).hidden = k !== t; });
   document.querySelectorAll('.mtab').forEach(b => b.classList.toggle('active', b.dataset.mtab === t));
   if (t === 'history') loadHistory();
   if (t === 'trash') loadTrash();
+  if (t === 'private') loadVault();
   if (t === 'device') loadSystem();
   if (t === 'settings') loadSettings();
 }
@@ -1137,12 +1149,12 @@ function demoFiles() {
   return out;
 }
 async function loadGallery() {
-  if (DEMO) { galleryFiles = demoFiles(); renderMonths(); renderGallery(); return; }
+  if (DEMO) { galleryFiles = demoFiles(); renderDateFilter(); renderGallery(); return; }
   if (!token) { $('gallery').innerHTML = '<div class="empty">请先登录</div>'; return; }
   $('gallery').innerHTML = '<div class="empty">读取中…</div>';
   try {
     const r = await api('/api/list?fresh=1');
-    galleryFiles = r.files || []; renderMonths(); renderGallery();
+    galleryFiles = r.files || []; renderDateFilter(); renderGallery();
   } catch (e) { $('gallery').innerHTML = '<div class="empty">读取失败：' + e.message + '</div>'; }
 }
 $('refreshGal').onclick = loadGallery;
@@ -1151,29 +1163,42 @@ document.querySelectorAll('.chip[data-filter]').forEach(b => b.onclick = () => {
   document.querySelectorAll('.chip[data-filter]').forEach(x => x.classList.toggle('active', x === b));
   renderGallery();
 });
-document.querySelectorAll('.month').forEach(() => {});
-function renderMonths() {
-  const box = $('months'); box.innerHTML = '';
-  const ms = [...new Set(galleryFiles.map(f => (f.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
-  if (ms.length < 2) { box.hidden = true; renderFilterSummary(); return; }
+// Two linked dropdowns replace the old scrollable month chips: the year list
+// holds only years that actually have files, and the month list narrows down
+// to the months present inside the chosen year.
+function renderDateFilter() {
+  const yEl = $('yearSel'), mEl = $('monthSel'), box = $('datePick');
+  const stamps = [...new Set(galleryFiles.map(f => (f.date || '').slice(0, 7))
+    .filter(v => /^\d{4}-\d{2}$/.test(v)))].sort().reverse();
+  if (!stamps.length) {
+    box.hidden = true; yearFilter = 'all'; monthFilter = 'all';
+    renderFilterSummary(); return;
+  }
   box.hidden = false;
-  const all = document.createElement('button');
-  all.className = 'month' + (monthFilter === 'all' ? ' active' : ''); all.textContent = '全部月份';
-  all.onclick = () => { monthFilter = 'all'; renderMonths(); renderGallery(); };
-  box.appendChild(all);
-  ms.forEach(m => {
-    const b = document.createElement('button');
-    b.className = 'month' + (monthFilter === m ? ' active' : '');
-    b.textContent = m.slice(0, 4) + '年' + Number(m.slice(5, 7)) + '月';
-    b.onclick = () => { monthFilter = m; renderMonths(); renderGallery(); };
-    box.appendChild(b);
-  });
+  const years = [...new Set(stamps.map(v => v.slice(0, 4)))].sort().reverse();
+  if (yearFilter !== 'all' && years.indexOf(yearFilter) < 0) yearFilter = 'all';
+  yEl.innerHTML = '<option value="all">全部年份</option>' +
+    years.map(y => '<option value="' + y + '">' + y + ' 年</option>').join('');
+  yEl.value = yearFilter;
+  yEl.classList.toggle('on', yearFilter !== 'all');
+
+  const inYear = stamps.filter(v => yearFilter === 'all' || v.slice(0, 4) === yearFilter);
+  const nums = [...new Set(inYear.map(v => Number(v.slice(5, 7))))].sort((a, b) => b - a);
+  if (monthFilter !== 'all' && nums.indexOf(Number(monthFilter)) < 0) monthFilter = 'all';
+  mEl.innerHTML = '<option value="all">全部月份</option>' +
+    nums.map(n => '<option value="' + n + '">' + n + ' 月</option>').join('');
+  mEl.value = monthFilter;
+  mEl.classList.toggle('on', monthFilter !== 'all');
+  mEl.disabled = nums.length < 2;
   renderFilterSummary();
 }
+$('yearSel').onchange = e => { yearFilter = e.target.value; renderDateFilter(); renderGallery(); };
+$('monthSel').onchange = e => { monthFilter = e.target.value; renderGallery(); };
 function shownFiles() {
   let out = galleryFiles.filter(f =>
     (galleryFilter === 'all' || f.type === galleryFilter) &&
-    (monthFilter === 'all' || (f.date || '').slice(0, 7) === monthFilter) &&
+    (yearFilter === 'all' || (f.date || '').slice(0, 4) === yearFilter) &&
+    (monthFilter === 'all' || Number((f.date || '').slice(5, 7)) === Number(monthFilter)) &&
     (!searchText || (f.name || '').toLowerCase().indexOf(searchText.toLowerCase()) >= 0));
   if (sortMode === 'oldest') out.sort((a, b) => a.mtime - b.mtime);
   else if (sortMode === 'largest') out.sort((a, b) => b.size - a.size);
@@ -1183,24 +1208,29 @@ function shownFiles() {
 }
 function renderFilterSummary() {
   const parts = [];
-  if (monthFilter !== 'all') parts.push(monthFilter.slice(0, 4) + '年' + Number(monthFilter.slice(5, 7)) + '月');
+  if (yearFilter !== 'all' || monthFilter !== 'all') {
+    parts.push((yearFilter === 'all' ? '' : yearFilter + '年') +
+      (monthFilter === 'all' ? '' : Number(monthFilter) + '月'));
+  }
   if (galleryFilter !== 'all') parts.push(galleryFilter === 'image' ? '照片' : '视频');
   if (searchText) parts.push('“' + searchText + '”');
   $('filterSummary').hidden = parts.length === 0;
   $('filterText').textContent = parts.length ? ('当前筛选：' + parts.join(' · ') + ' · 共 ' + shownFiles().length + ' 项') : '';
 }
 $('clearFilters').onclick = () => {
-  monthFilter = 'all'; galleryFilter = 'all'; searchText = '';
+  yearFilter = 'all'; monthFilter = 'all'; galleryFilter = 'all'; searchText = '';
   $('searchInput').value = '';
   document.querySelectorAll('.chip[data-filter]').forEach(x => x.classList.toggle('active', x.dataset.filter === 'all'));
-  renderMonths(); renderGallery();
+  renderDateFilter(); renderGallery();
 };
 function updateSelCount() { $('selCount').textContent = '已选 ' + selected.size + ' 项'; }
 function exitSelect() { selectMode = false; selected.clear(); $('selBar').hidden = true; $('selectMode').textContent = '多选'; renderGallery(); }
 $('selectMode').onclick = () => {
   if (selectMode) { exitSelect(); return; }
   selectMode = true; selected.clear(); $('selBar').hidden = false;
-  $('selectMode').textContent = '退出多选'; updateSelCount(); renderGallery();
+  $('selectMode').textContent = '退出多选';
+  $('selPrivate').hidden = currentRole !== 'admin';
+  updateSelCount(); renderGallery();
 };
 $('selCancel').onclick = exitSelect;
 $('selAll').onclick = () => { shownFiles().forEach(f => selected.add(f.path)); updateSelCount(); renderGallery(); };
@@ -1216,13 +1246,25 @@ $('selDelete').onclick = async () => {
     toast('已移入回收站 ' + r.deleted + ' 个' + (r.failed ? '，' + r.failed + ' 个失败' : ''));
   } catch (e) { toast('删除失败：' + e.message); }
 };
+$('selPrivate').onclick = async () => {
+  const paths = [...selected]; if (!paths.length) return;
+  if (!(await ask('移入私密相册', '这 ' + paths.length + ' 个文件会从普通相册消失，只有管理员能在「管理 → 私密相册」里看到并移出。',
+    [{ label: '取消', value: false }, { label: '移入私密相册', value: true }]))) return;
+  if (DEMO) { toast('演示预览，不会真的移动'); exitSelect(); return; }
+  try {
+    const r = await api('/api/vault-move', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths }) });
+    exitSelect(); galleryFiles = []; loadGallery(); loadKnown(); loadHeroCount();
+    loadHistory(); loadVault();
+    toast('已移入私密相册 ' + r.moved + ' 个' + (r.failed ? '，' + r.failed + ' 个失败' : ''));
+  } catch (e) { toast('移入失败：' + e.message); }
+};
 function renderGallery() {
   const box = $('gallery'); box.innerHTML = '';
   const shown = shownFiles();
   renderFilterSummary();
   $('galCount').textContent = shown.length ? ('显示 ' + shown.length + ' / ' + galleryFiles.length + ' 项') : '';
   if (!shown.length) {
-    const filtersOn = galleryFilter !== 'all' || monthFilter !== 'all' || !!searchText;
+    const filtersOn = galleryFilter !== 'all' || yearFilter !== 'all' || monthFilter !== 'all' || !!searchText;
     box.innerHTML = '<div class="empty"><div class="emptyicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg></div>' +
       (filtersOn ? '没有符合条件的照片' : '这里还没有内容') +
       (filtersOn ? '<div class="clearlink" id="emptyClear">清除筛选条件</div>' : '') + '</div>';
@@ -1297,7 +1339,7 @@ function renderViewer() {
     d.style.cssText = 'width:70%;max-width:520px;aspect-ratio:1;border-radius:18px;background:linear-gradient(135deg,' + (f.grad || '#DCE7F8,#A9C2EA') + ')';
     stage.appendChild(d);
   } else {
-    const url = mediaURL(f.path);
+    const url = mediaURL(f.path, false, !!f.vault);
     if (f.type === 'image') {
       const img = document.createElement('img');
       img.className = 'zoomable'; img.draggable = false; img.ondblclick = toggleZoom;
@@ -1319,7 +1361,7 @@ function renderViewer() {
   renderInfo();
   $('vName').textContent = f.name;
   $('vCount').textContent = (viewerIndex + 1) + ' / ' + viewerFiles().length;
-  const a = $('vDownload'); a.href = DEMO ? '#' : mediaURL(f.path, true); a.setAttribute('download', f.name);
+  const a = $('vDownload'); a.href = DEMO ? '#' : mediaURL(f.path, true, !!f.vault); a.setAttribute('download', f.name);
 }
 function renderInfo() {
   const f = viewerFiles()[viewerIndex]; if (!f) return;
@@ -1485,8 +1527,29 @@ function renderTrash() {
     const d = document.createElement('div'); d.className = 'titem';
     const th = document.createElement('div'); th.className = 'tthumb';
     if (DEMO) th.style.background = 'linear-gradient(135deg,#BFCEDD,#D6CFE0)';
-    else if (f.type === 'image') { const im = document.createElement('img'); im.dataset.src = mediaURL('.trash/' + f.path); im.alt = f.name; th.appendChild(im); }
-    else th.innerHTML = '<div class="ph" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9AA8BC"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:26px;height:26px"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg></div>';
+    else if (f.thumb) {
+      // A stored poster works for both photos and videos, on every browser.
+      const im = document.createElement('img');
+      im.dataset.src = thumbURL(f.path); im.alt = f.name;
+      im.dataset.fallback = mediaURL(f.path);
+      th.appendChild(im);
+    } else if (f.type === 'image') {
+      const im = document.createElement('img');
+      im.dataset.src = mediaURL(f.path); im.alt = f.name;
+      th.appendChild(im);
+    } else {
+      const v = document.createElement('video');
+      v.className = 'vthumb'; v.preload = 'metadata';
+      v.muted = true; v.defaultMuted = true; v.playsInline = true;
+      v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+      v.dataset.vsrc = mediaURL(f.path);
+      th.appendChild(v);
+    }
+    if (f.type === 'video') {
+      const t = document.createElement('span'); t.className = 'vt';
+      t.innerHTML = '<svg viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z"/></svg>';
+      th.appendChild(t);
+    }
     const n = document.createElement('div'); n.className = 'tname'; n.textContent = f.name;
     const acts = document.createElement('div'); acts.className = 'tacts';
     const b1 = document.createElement('button'); b1.textContent = '恢复'; b1.onclick = async () => {
@@ -1515,6 +1578,74 @@ $('trashEmpty').onclick = async () => {
   try { const r = await api('/api/trash-empty', { method: 'POST' }); toast('已清空 ' + r.removed + ' 个文件'); loadTrash(); loadHistory(); }
   catch (e) { toast('清空失败：' + e.message); }
 };
+
+// ---- private album -------------------------------------------------------
+let vaultItems = [];
+async function loadVault() {
+  if (DEMO) { vaultItems = demoFiles().slice(0, 2).map(f => Object.assign({}, f, { vault: true })); renderVault(); return; }
+  if (currentRole !== 'admin' || !token) return;
+  try {
+    const r = await api('/api/vault');
+    vaultItems = (r.files || []).map(f => Object.assign({}, f, { vault: true }));
+    renderVault();
+  } catch (e) { $('vaultGrid').innerHTML = '<div class="empty">读取失败：' + e.message + '</div>'; }
+}
+function renderVault() {
+  const box = $('vaultGrid'); box.innerHTML = '';
+  if (!vaultItems.length) {
+    box.innerHTML = '<div class="empty" style="grid-column:1/-1">私密相册是空的<br><span class="mini">在「相册」里多选，再点「移入私密相册」</span></div>';
+    return;
+  }
+  vaultItems.forEach((f, idx) => {
+    const d = document.createElement('div'); d.className = 'titem';
+    const th = document.createElement('div'); th.className = 'tthumb';
+    if (DEMO) th.style.background = 'linear-gradient(135deg,#BFCEDD,#D6CFE0)';
+    else if (f.thumb) {
+      const im = document.createElement('img');
+      im.dataset.src = thumbURL(f.path); im.alt = f.name;
+      im.dataset.fallback = mediaURL(f.path, false, true);
+      th.appendChild(im);
+    } else if (f.type === 'image') {
+      const im = document.createElement('img');
+      im.dataset.src = mediaURL(f.path, false, true); im.alt = f.name;
+      th.appendChild(im);
+    } else {
+      const v = document.createElement('video');
+      v.className = 'vthumb'; v.preload = 'metadata';
+      v.muted = true; v.defaultMuted = true; v.playsInline = true;
+      v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+      v.dataset.vsrc = mediaURL(f.path, false, true);
+      th.appendChild(v);
+    }
+    if (f.type === 'video') {
+      const t = document.createElement('span'); t.className = 'vt';
+      t.innerHTML = '<svg viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z"/></svg>';
+      th.appendChild(t);
+    }
+    if (!DEMO) { th.style.cursor = 'pointer'; th.onclick = () => openViewer(idx, vaultItems); }
+    const n = document.createElement('div'); n.className = 'tname'; n.textContent = f.name;
+    const acts = document.createElement('div'); acts.className = 'tacts';
+    const b1 = document.createElement('button'); b1.textContent = '移出'; b1.onclick = async () => {
+      if (DEMO) { toast('演示预览，不会真的移动'); return; }
+      try {
+        await api('/api/vault-restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: [f.path] }) });
+        toast('已移回普通相册'); loadVault(); loadHistory(); loadHeroCount(); galleryFiles = [];
+      } catch (e) { toast('移出失败：' + e.message); }
+    };
+    const b2 = document.createElement('button'); b2.className = 'del'; b2.textContent = '彻底删'; b2.onclick = async () => {
+      if (!(await ask('彻底删除', '「' + f.name + '」将被永久删除，无法恢复。', [{ label: '取消', value: false }, { label: '永久删除', value: true, kind: 'danger2' }]))) return;
+      if (DEMO) { toast('演示预览，不会真的删除'); return; }
+      try {
+        await api('/api/vault-delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: [f.path] }) });
+        toast('已彻底删除'); loadVault(); loadHistory();
+      } catch (e) { toast('删除失败：' + e.message); }
+    };
+    acts.appendChild(b1); acts.appendChild(b2);
+    d.appendChild(th); d.appendChild(n); d.appendChild(acts); box.appendChild(d);
+  });
+  observeLazy();
+}
+$('vaultRefresh').onclick = loadVault;
 
 function setStat(t, k) { const el = $('setStat'); el.textContent = t || ''; el.className = 'upstat' + (k ? ' ' + k : ''); }
 const demoSettings = { uploadLimitKBs: 0, downloadLimitKBs: 0, skipExisting: true, slowMode: false, cleanEnabled: true, cleanIntervalDays: 1, cleanDays: 30, cleanHistory: true, cleanParts: true, cleanTmp: true, cleanBackups: false, cleanTrash: false };

@@ -23,9 +23,10 @@
 |---|---|
 | 上传 | 2MB 分片、断点续传、失败自动重试、按拍摄日期归档、暂停 / 继续 |
 | 增量备份 | 按「文件名 + 大小」跳过已备份文件；管理员全局开关 |
-| 相册 | 搜索、照片/视频筛选、月份筛选、排序、网格密度、懒加载、缩略图 |
+| 相册 | 搜索、照片/视频筛选、**年 / 月下拉选择**、排序、网格密度、懒加载、缩略图 |
 | 查看器 | 全屏预览、缩放拖动、视频播放、下载原图 |
-| 删除 | 多选删除 → 回收站；可恢复 / 彻底删除 / 清空 |
+| 删除 | 多选删除 → 回收站；可恢复 / 彻底删除 / 清空；回收站也有预览图 |
+| **私密相册** | 管理员在相册多选「移入私密相册」，存到 `.private/`；普通账号看不到、也读不到原图与预览图；可移出或彻底删除 |
 | 上传记录 | 逐条记录（含跳过、失败）、按账号/类型/搜索筛选、点击回看、清理 |
 | 全局设置 | 上传/下载限速、低速模式、增量备份、定时清理、缩略图重建 |
 | 运维 | 在线更新 / 回滚、设备详情（CPU、内存、磁盘、负载、运行时长） |
@@ -126,6 +127,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 │   ├── 2026/11/05/IMG_0001.jpg      原图（按 年/月/日 归档）
 │   ├── .thumbs/2026/11/05/IMG_0001.jpg   缩略图（JPEG，镜像相对路径）
 │   ├── .trash/2026/11/05/IMG_0001.jpg    回收站（保留相对路径，便于恢复）
+│   ├── .private/2026/11/05/IMG_0001.jpg  私密相册（仅管理员可见）
 │   └── .uploading/                  上传中的 .part 分片
 └── .nas/
     ├── photobak                     二进制
@@ -147,6 +149,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 | 上传 | `POST /api/init`、`PUT /api/chunk`、`POST /api/finish` |
 | 浏览 | `GET /api/list`、`GET /api/media`、`GET /api/thumb` |
 | 删除 / 回收站 | `POST /api/delete`、`POST /api/delete-batch`、`GET /api/trash`、`POST /api/trash-restore`、`POST /api/trash-delete`、`POST /api/trash-empty` |
+| 私密相册（仅管理员） | `GET /api/vault`、`POST /api/vault-move`、`POST /api/vault-restore`、`POST /api/vault-delete`；原图需 `GET /api/media?f=…&vault=1` |
 | 记录 | `GET /api/history`、`POST /api/history-event`、`POST /api/history-clear` |
 | 设置 | `GET/POST /api/settings`、`GET /api/upload-policy`、`POST /api/cleanup` |
 | 维护 | `GET /api/version`、`POST /api/update`、`POST /api/restart`、`POST /api/rollback`、`GET /api/system` |
@@ -188,7 +191,9 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 
 - 会话 token 由 HMAC-SHA256 签名，服务端不存 session 表；
 - 媒体 / 缩略图路径经过 `resolveMedia` / `thumbPath` 校验，拒绝路径穿越与隐藏目录；
-- 管理类接口（设置、记录、回收站、更新、清理）仅 `admin` 可调用；
+- 管理类接口（设置、记录、回收站、私密相册、更新、清理）仅 `admin` 可调用；
+- 私密相册：文件在 `.private/`（相册遍历跳过）；原图必须带 `vault=1` 且为管理员才返回，
+  非管理员请求该路径得到 404、带 `vault=1` 得到 403；其缩略图对非管理员同样返回 404；
 - 单文件上限 4GB（FAT32 限制）；
 - 仅监听局域网地址，默认不对公网开放。
 
@@ -201,13 +206,16 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 - 极少数编码的视频可能生成封面失败，相册会回退为占位；
 - 光猫的 load average 可能长期偏高（大量 D 状态 I/O 任务计入负载），
   判断是否健康应看 **CPU 使用率与可用内存**，而不是单看 load；
-- 彻底删除后 `.thumbs` / `.trash` 里可能留下极小的孤儿文件，暂未自动回收。
+- 彻底删除后 `.thumbs` / `.trash` 里可能留下极小的孤儿文件，暂未自动回收
+  （删除与清空回收站时会同步清理对应缩略图，仅历史遗留文件可能有残留）；
+- 私密相册只按角色保护，**没有独立密码**：知道 admin 密码的人就能看到；
+  需要更强隔离可以再加一层 PIN。
 
 ---
 
 ## 13. 版本
 
-当前：**2026-11-06.8**
+当前：**2026-11-06.9**
 
 | 版本 | 主要变更 |
 |---|---|
@@ -216,6 +224,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 | `.6` | 修复「进设置再回相册预览全空」；「跳过已备份」移入管理员设置 |
 | `.7` | 「低速模式」移入管理员设置；改进移动端视频首帧 |
 | `.8` | 并发 4；浏览器生成缩略图 / 视频封面；`/api/thumb`；老图一键重建 |
+| `.9` | 月份筛选改为「年 / 月」下拉；回收站显示预览图；**私密相册**（仅管理员）；清理报告计数修正 |
 
 ---
 
@@ -228,6 +237,8 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 - 上传记录筛选与清理
 - 全局设置读写、限速、定时清理、无可清理项不删除
 - 缩略图存取、鉴权、非法格式与越界拦截
+- 回收站预览（`thumb` 标记、缩略图可读、恢复后仍可读）
+- 私密相册（仅管理员可列、移入/移出、普通用户读不到原图与缩略图）
 - 角色权限（普通用户 / 管理员）
 
-运行：`python .toolchain/test_upload.py`，全部通过会输出 `ALL_TESTS_PASSED`。
+运行：`python .toolchain/test_upload.py`，全部通过会输出 `ALL_TESTS_PASSED`（当前 119 项）。
