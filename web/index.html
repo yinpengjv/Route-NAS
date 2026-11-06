@@ -525,7 +525,7 @@ body.desktop .selbar{bottom:16px}
           </div>
           <div class="setrow">
             <div><div class="setlabel">下载限速</div><div class="mini">影响相册预览、大图与下载</div></div>
-            <select class="sel" id="setDownload"><option value="0">不限速</option><option value="256">256 KB/s</option><option value="512">512 KB/s</option><option value="1024">1 MB/s</option><option value="2048">2 MB/s</option><option value="4096">4 MB/s</option><option value="8192">8 MB/s</option><option value="10240">10 MB/s</option></select>
+            <select class="sel" id="setDownload"><option value="0">不限速</option><option value="2048">2 MB/s</option><option value="4096">4 MB/s</option><option value="8192">8 MB/s</option><option value="10240">10 MB/s</option><option value="15360">15 MB/s</option></select>
           </div>
         </div>
         <div class="setdiv"></div>
@@ -633,6 +633,26 @@ let rebuilding = false;
 let galleryFiles = [], galleryFilter = 'all', yearFilter = 'all', monthFilter = 'all', searchText = '', sortMode = 'newest', density = 0;
 let knownFiles = new Map(), selectMode = false, selected = new Set();
 let historyItems = [], trashItems = [], viewerIndex = -1, viewerSource = null;
+// What the viewer is currently showing, so it can be re-fitted on resize.
+let viewFit = null;
+// max-width/max-height only ever shrink: a 404x720 clip used to sit at its
+// intrinsic size in the middle of a big stage. Scale it up to the available
+// box instead, keeping the aspect ratio and leaving the controls attached to
+// the picture rather than stretched across the whole stage.
+function fitStage(el, w, h) {
+  if (!el || !w || !h) return;
+  const stage = $('stage');
+  const availW = stage.clientWidth - 16;
+  const availH = stage.clientHeight - 16;
+  if (availW < 40 || availH < 40) { setTimeout(() => fitStage(el, w, h), 60); return; }
+  const s = Math.min(availW / w, availH / h);
+  el.style.width = Math.round(w * s) + 'px';
+  el.style.height = Math.round(h * s) + 'px';
+  viewFit = { el: el, w: w, h: h };
+}
+window.addEventListener('resize', () => {
+  if (!$('viewer').hidden && viewFit) fitStage(viewFit.el, viewFit.w, viewFit.h);
+});
 let zoom = 1, panX = 0, panY = 0, infoExpanded = false, infoExtra = '', gesture = null;
 let imgObserver = null, imgLoading = 0, imgPending = [], imgPaused = false;
 let lastSys = null;
@@ -1767,7 +1787,7 @@ function viewerFiles() { return viewerSource || galleryFiles; }
 function renderViewer() {
   const f = viewerFiles()[viewerIndex];
   if (!f) return;
-  const stage = $('stage'); stage.innerHTML = ''; stage.style.transform = '';
+  const stage = $('stage'); stage.innerHTML = ''; stage.style.transform = ''; viewFit = null;
   zoom = 1; panX = 0; panY = 0; infoExpanded = false; infoExtra = '';
   if (DEMO) {
     const d = document.createElement('div');
@@ -1778,7 +1798,11 @@ function renderViewer() {
     if (f.type === 'image') {
       const img = document.createElement('img');
       img.className = 'zoomable'; img.draggable = false; img.ondblclick = toggleZoom;
-      img.onload = () => { infoExtra = img.naturalWidth ? img.naturalWidth + '×' + img.naturalHeight : ''; renderInfo(); };
+      img.onload = () => {
+        infoExtra = img.naturalWidth ? img.naturalWidth + '×' + img.naturalHeight : '';
+        fitStage(img, img.naturalWidth, img.naturalHeight);
+        renderInfo();
+      };
       img.onerror = () => { stage.innerHTML = '<div class="unsupported-big">这个格式浏览器无法预览（如 HEIC）<br>可以下载原文件</div>'; };
       img.src = url; stage.appendChild(img);
     } else {
@@ -1799,6 +1823,7 @@ function renderViewer() {
         const dim = v.videoWidth ? v.videoWidth + '×' + v.videoHeight : '';
         const dur = isFinite(v.duration) ? Math.round(v.duration) + ' 秒' : '';
         infoExtra = [dim, dur].filter(Boolean).join(' · '); renderInfo();
+        fitStage(v, v.videoWidth, v.videoHeight);
         checkPicture();
       });
       v.addEventListener('loadeddata', () => { if (!v.videoWidth) checkPicture(); });
@@ -1827,7 +1852,7 @@ $('vZoom').onclick = toggleZoom;
 function openViewer(i, src) { viewerIndex = i; viewerSource = src || null; renderViewer(); $('viewer').hidden = false; document.body.style.overflow = 'hidden'; }
 function closeViewer() {
   $('viewer').hidden = true; $('stage').innerHTML = ''; $('stage').style.transform = '';
-  document.body.style.overflow = ''; zoom = 1; panX = 0; panY = 0; gesture = null; viewerSource = null;
+  document.body.style.overflow = ''; zoom = 1; panX = 0; panY = 0; gesture = null; viewerSource = null; viewFit = null;
 }
 function navViewer(d) { const l = viewerFiles(); if (!l.length) return; viewerIndex = (viewerIndex + d + l.length) % l.length; renderViewer(); }
 $('vClose').onclick = closeViewer;
@@ -2174,7 +2199,7 @@ function setLimitSelect(sel, kb) {
 }
 function fillSettings(c) {
   setLimitSelect($('setUpload'), c.uploadLimitKBs || 0);
-  $('setDownload').value = String(c.downloadLimitKBs || 0);
+  setLimitSelect($('setDownload'), c.downloadLimitKBs || 0);
   $('setSkipExisting').checked = c.skipExisting !== false;
   $('setSlowMode').checked = !!c.slowMode;
   $('setCleanEnabled').checked = !!c.cleanEnabled;
