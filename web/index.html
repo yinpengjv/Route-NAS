@@ -587,6 +587,7 @@ body.desktop .selbar{bottom:16px}
     <button class="vbtn" id="vClose">关闭</button>
     <span class="vn" id="vName"></span>
     <span class="vc" id="vCount"></span>
+    <button class="vbtn" id="vShare">分享</button>
     <a class="vbtn" id="vDownload" download>下载</a>
   </div>
   <div id="stage"></div>
@@ -1592,11 +1593,15 @@ $('selZip').onclick = async () => {
     location.href = r.url;
   } catch (e) { toast('打包失败：' + e.message); }
 };
-$('selShare').onclick = async () => {
-  const paths = [...selected]; if (!paths.length) return;
+// One share flow for both the selection bar and the full-screen viewer.
+async function doShare(paths, opts) {
+  opts = opts || {};
+  if (!paths || !paths.length) return;
   if (DEMO) { toast('演示预览，不会真的分享'); return; }
   try {
-    const r = await api('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths, hours: 24 }) });
+    const body = { paths: paths, hours: 24 };
+    if (opts.vault) body.vault = true;
+    const r = await api('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const url = location.origin + r.url;
     let copied = false;
     try { await navigator.clipboard.writeText(url); copied = true; } catch (e) {}
@@ -1604,6 +1609,14 @@ $('selShare').onclick = async () => {
       { value: url, maxlength: 300 });
     if (currentRole === 'admin') loadShares();
   } catch (e) { toast('生成失败：' + e.message); }
+}
+$('selShare').onclick = () => {
+  const paths = [...selected]; if (!paths.length) return;
+  doShare(paths);
+};
+$('vShare').onclick = () => {
+  const f = viewerFiles()[viewerIndex]; if (!f) return;
+  doShare([f.path], { vault: !!f.vault });
 };
 function renderGallery() {
   const box = $('gallery'); box.innerHTML = '';
