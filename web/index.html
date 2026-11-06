@@ -97,6 +97,10 @@ button{cursor:pointer}
 .dropicon svg{width:24px;height:24px}
 .droptitle{font-size:15px;font-weight:600}
 .dropsub{font-size:11.5px;color:var(--faint);margin-top:4px}
+/* Real drop target: the copy above said "拖入" long before anything listened. */
+.drop.dragging,.vdrop.dragging{border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 3px rgba(63,75,216,.12)}
+.vdrop{display:flex;align-items:center;gap:9px;margin-top:12px;padding:11px 13px;border:1.5px dashed var(--line2);border-radius:var(--r2);background:var(--surface2);color:var(--muted);font-size:12px;line-height:1.5;cursor:pointer}
+.vdrop svg{width:18px;height:18px;flex:none;color:var(--brand)}
 .primary{width:100%;margin-top:16px;padding:12px;font-size:14.5px;font-weight:600;border:1px solid var(--brand);background:var(--brand);color:#fff;border-radius:var(--r2)}
 button.ghost{background:var(--surface);color:var(--brand);border-color:var(--line2)}
 button:disabled{opacity:.42;cursor:default}
@@ -444,8 +448,12 @@ body.desktop .selbar{bottom:16px}
     <div class="view" id="viewVault" hidden>
       <div class="managehead"><button id="vaultBack">‹ 返回相册</button><h2>私密相册</h2></div>
       <section class="card">
-        <div class="cardhead"><span>私密相册 · 仅管理员可见</span><span style="display:flex;gap:6px"><button class="upbtn" id="vaultUpload">上传到这里</button><button class="upbtn" id="vaultRefresh">刷新</button></span></div>
+        <div class="cardhead"><span>私密相册 · 仅管理员可见</span><span style="display:flex;gap:6px"><button class="upbtn" id="vaultUpload">选择文件（可多选）</button><button class="upbtn" id="vaultRefresh">刷新</button></span></div>
         <input type="file" id="vaultFile" multiple accept="image/*,video/*" style="display:none">
+        <div class="vdrop" id="vaultDrop">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <span>把照片 / 视频拖到这里，或点此选择（可一次选多个）</span>
+        </div>
         <div class="hint" style="margin-top:10px">文件存放在 U 盘的 <b>.private/</b> 目录，普通账号的相册里完全看不到，也读不到原图与预览图；只有管理员登录后才能查看、上传、移出。</div>
         <div class="upstat" id="vaultStat"></div>
         <div class="trashgrid" id="vaultGrid"></div>
@@ -1205,6 +1213,30 @@ function saveResume() {
 }
 $('picker').onchange = e => {
   const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  addToQueue(files);
+};
+// Drag & drop, for both the normal upload page and the private album. Files are
+// filtered to media so dropping a folder or a text file does nothing weird.
+function enableDrop(el, onFiles) {
+  if (!el) return;
+  let depth = 0;
+  const clear = () => { depth = 0; el.classList.remove('dragging'); };
+  el.addEventListener('dragenter', e => { e.preventDefault(); e.stopPropagation(); depth++; el.classList.add('dragging'); });
+  el.addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; });
+  el.addEventListener('dragleave', e => { e.preventDefault(); e.stopPropagation(); if (--depth <= 0) clear(); });
+  el.addEventListener('drop', e => {
+    e.preventDefault(); e.stopPropagation(); clear();
+    const dt = e.dataTransfer; if (!dt) return;
+    const files = Array.from(dt.files || []).filter(f => /^(image|video)\//.test(f.type) || /\.(jpe?g|png|gif|webp|bmp|heic|heif|mp4|m4v|mov|3gp|webm|mkv|avi)$/i.test(f.name));
+    if (!files.length) { toast('只支持照片和视频文件'); return; }
+    onFiles(files);
+  });
+}
+// Without this, dropping a file outside a zone makes the browser navigate to it.
+document.addEventListener('dragover', e => { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) e.preventDefault(); });
+document.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) e.preventDefault(); });
+function addToQueue(files) {
   let hadResume = false;
   try { hadResume = JSON.parse(localStorage.getItem(RESUME_KEY) || '[]').length > 0; } catch (er) {}
   for (const f of files) {
@@ -1216,13 +1248,13 @@ $('picker').onchange = e => {
     item.mtimeReady = captureTime(f).then(t => { item.mtime = t || f.lastModified || Date.now(); return item.mtime; });
     queue.push(item);
   }
-  e.target.value = '';
   if (hadResume && files.length) { localStorage.removeItem(RESUME_KEY); renderResumeBar(); toast('已匹配上次任务，会从断点继续'); }
   $('retryRow').hidden = true;
   renderQueue(); $('start').disabled = queue.length === 0 || running;
-};
+}
 $('pick').onclick = () => $('picker').click();
 $('quickPick').onclick = () => { switchView('upload'); $('picker').click(); };
+enableDrop($('dropZone'), files => { addToQueue(files); });
 $('clear').onclick = () => { if (!running) { queue = []; renderQueue(); msg(''); saveResume(); $('retryRow').hidden = true; } };
 
 function renderQueue() {
@@ -2017,6 +2049,8 @@ $('amVault').onclick = () => { $('acctMenu').hidden = true; switchView('vault');
 // so nothing about it shows up on the normal upload screen.
 let vaultBusy = false;
 $('vaultUpload').onclick = () => { if (!vaultBusy) $('vaultFile').click(); };
+$('vaultDrop').onclick = () => { if (!vaultBusy) $('vaultFile').click(); };
+enableDrop($('vaultDrop'), files => { if (!vaultBusy) uploadToVault(files); else toast('正在上传，等这一批结束再拖入'); });
 $('vaultFile').onchange = async e => {
   const files = Array.from(e.target.files || []);
   e.target.value = '';
@@ -2028,8 +2062,10 @@ async function uploadToVault(files) {
   try { await vaultCall(() => api('/api/vault')); }
   catch (e) { vaultStat('未解锁：' + e.message, 'err'); return; }
   vaultBusy = true;
+  $('vaultUpload').disabled = true;
   const total = files.length;
-  let done = 0, failed = 0;
+  let done = 0, skipped = 0, failed = 0;
+  const failNames = [];
   for (let i = 0; i < total; i++) {
     const file = files[i];
     const tag = '(' + (i + 1) + '/' + total + ') '
@@ -2037,7 +2073,7 @@ async function uploadToVault(files) {
       vaultStat(tag + '连接中：' + file.name);
       const meta = { name: file.name, size: file.size, mtime: file.lastModified || Date.now(), vault: true };
       let init = await api('/api/init', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(meta) });
-      if (init.done) { done++; continue; }
+      if (init.done) { skipped++; continue; }
       let offset = init.uploaded;
       const id = init.id;
       while (offset < file.size) {
@@ -2054,10 +2090,13 @@ async function uploadToVault(files) {
         const thumb = isVideo ? await makeVideoThumb(file, 1) : await makeImageThumb(file);
         if (thumb && fin.path) await postThumb(fin.path, thumb);
       } catch (e) {}
-    } catch (err) { failed++; }
+    } catch (err) { failed++; failNames.push(file.name); }
   }
-  vaultStat('完成 ' + done + ' 个' + (failed ? '，失败 ' + failed + ' 个' : ''), failed ? 'err' : 'ok');
+  vaultStat('完成 ' + done + ' 个' + (skipped ? '，已存在跳过 ' + skipped + ' 个' : '') +
+    (failed ? '，失败 ' + failed + ' 个（' + failNames.slice(0, 3).join('、') + (failNames.length > 3 ? ' 等' : '') + '）' : ''),
+    failed ? 'err' : 'ok');
   vaultBusy = false;
+  $('vaultUpload').disabled = false;
   loadVault(); loadHeroCount(); loadHistory();
 }
 

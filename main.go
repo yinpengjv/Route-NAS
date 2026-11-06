@@ -35,7 +35,7 @@ const maxChunk = 4 << 20 // server-side cap for one PUT, browser sends 2 MiB
 
 // Bump this whenever a new binary is built; /api/version exposes it and
 // /api/update uses "-version" to prove a candidate binary can actually run.
-const buildTag = "2026-11-06.18"
+const buildTag = "2026-11-06.19"
 
 // The ONT has no reliable /etc/localtime. Pin archive dates to Beijing time
 // so a photo taken just after midnight does not land in the previous UTC day.
