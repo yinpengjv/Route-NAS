@@ -178,6 +178,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 | `cleanTmp` | 清理 `.new` / `.tmp` 临时文件 | 开启 |
 | `cleanBackups` | 清理旧程序备份 `.bak` | 关闭 |
 | `cleanTrash` | 清理回收站超期文件 | 关闭 |
+| `vaultPinHash` | 私密相册 PIN（sha256；不返回给前端，只回 `vaultPinSet`） | 空 |
 
 清理逻辑：**每天检查一次**；周期到期才扫描；**没有任何可清理内容时不执行删除**；定时清理只删超过 `cleanDays` 的内容。
 
@@ -260,6 +261,10 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 - 缩略图存取、鉴权、非法格式与越界拦截
 - 回收站预览（`thumb` 标记、缩略图可读、恢复后仍可读）
 - 私密相册（仅管理员可列、移入/移出、普通用户读不到原图与缩略图）
+- 私密 PIN：锁定时 403、PIN 校验、解锁令牌、令牌才能取原图、清除需旧 PIN
+- 重命名 / 改日期：权限、非法文件名、扩展名、越界、日期校验、缩略图跟随
+- 打包下载：鉴权、越界拦截、zip 结构与 CRC（用 Python `zipfile` 实解压校验）
+- 分享链接：页面渲染、路径白名单、错误 token、撤销后立即失效
 - 角色权限（普通用户 / 管理员）
 
-运行：`python .toolchain/test_upload.py`，全部通过会输出 `ALL_TESTS_PASSED`（当前 119 项）。
+运行：`python .toolchain/test_upload.py`，全部通过会输出 `ALL_TESTS_PASSED`（当前 183 项）。
