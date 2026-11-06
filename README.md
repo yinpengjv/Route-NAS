@@ -21,12 +21,14 @@
 
 | 模块 | 能力 |
 |---|---|
-| 上传 | 2MB 分片、断点续传、失败自动重试、按拍摄日期归档、暂停 / 继续 |
+| 上传 | 2MB 分片、断点续传、分片级自动重试 + 失败项一键重试、**按 EXIF/MP4 拍摄时间归档**、暂停 / 继续 |
 | 增量备份 | 按「文件名 + 大小」跳过已备份文件；管理员全局开关 |
 | 相册 | 搜索、照片/视频筛选、**年 / 月下拉选择**、排序、网格密度、懒加载、缩略图 |
 | 查看器 | 全屏预览、缩放拖动、视频播放、下载原图 |
 | 删除 | 多选删除 → 回收站；可恢复 / 彻底删除 / 清空；回收站也有预览图 |
-| **私密相册** | 独立页面（桌面侧栏「相册」下方；手机在右上角账户菜单里），页面内可直接选文件上传；也可在相册多选后「移入私密相册」；存到 `.private/`，普通账号看不到、也读不到原图与预览图；可移出或彻底删除 |
+| 整理 | 多选后可**打包下载**（服务端流式 zip，不压缩）、生成 **24 小时只读分享链接**；单个文件可**重命名 / 改归档日期** |
+| 空间保护 | 剩余空间低于 10% / 5% 时在上传页提示；上传前若空间不足会直接拦下 |
+| **私密相册** | 独立页面（桌面侧栏「相册」下方；手机在右上角账户菜单里），页面内可直接选文件上传；也可在相册多选后「移入私密相册」；存到 `.private/`，普通账号看不到、也读不到原图与预览图；可移出或彻底删除；可设 **4-8 位 PIN**，解锁后本设备 30 分钟内有效 |
 | 上传记录 | 逐条记录（含跳过、失败）、按账号/类型/搜索筛选、点击回看、清理 |
 | 全局设置 | 上传/下载限速、低速模式、增量备份、定时清理、缩略图重建 |
 | 运维 | 在线更新 / 回滚、设备详情（CPU、内存、磁盘、负载、运行时长） |
@@ -133,6 +135,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
     ├── photobak                     二进制
     ├── settings.json                全局设置
     ├── history.jsonl                上传记录（最多 500 行，自动轮转）
+    ├── shares.json                  生效中的分享链接（到期自动清理）
     ├── secret                       会话签名密钥
     └── users.json                   账号（可选）
 ```
@@ -151,6 +154,9 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 | 删除 / 回收站 | `POST /api/delete`、`POST /api/delete-batch`、`GET /api/trash`、`POST /api/trash-restore`、`POST /api/trash-delete`、`POST /api/trash-empty` |
 | 私密相册（仅管理员） | `GET /api/vault`、`POST /api/vault-move`、`POST /api/vault-restore`、`POST /api/vault-delete`；原图需 `GET /api/media?f=…&vault=1` |
 | 记录 | `GET /api/history`、`POST /api/history-event`、`POST /api/history-clear` |
+| 整理 | `POST /api/edit`（重命名 / 改日期）、`POST /api/zip-create` + `GET /api/zip`、`POST /api/share`、`GET /api/shares`、`POST /api/share-revoke` |
+| 分享页 | `GET /s/<token>`、`GET /api/share-info`、`GET /api/share-media`、`GET /api/share-thumb`（均无需登录，仅限白名单内文件） |
+| 私密 PIN | `POST /api/vault-unlock`、`POST /api/vault-pin` |
 | 设置 | `GET/POST /api/settings`、`GET /api/upload-policy`、`POST /api/cleanup` |
 | 维护 | `GET /api/version`、`POST /api/update`、`POST /api/restart`、`POST /api/rollback`、`GET /api/system` |
 
@@ -198,6 +204,9 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 - 管理类接口（设置、记录、回收站、私密相册、更新、清理）仅 `admin` 可调用；
 - 私密相册：文件在 `.private/`（相册遍历跳过）；原图必须带 `vault=1` 且为管理员才返回，
   非管理员请求该路径得到 404、带 `vault=1` 得到 403；其缩略图对非管理员同样返回 404；
+- 私密 PIN：设置后所有私密接口（含原图、封面、直传）都要 `X-Vault-Token` / `vt` 解锁令牌，
+  令牌是 HMAC 签名的到期时间，30 分钟有效，PIN 连续错 5 次锁 10 分钟；
+- 分享链接：32 位随机 token，只读、只对白名单内的相对路径生效，最长 24 小时，可随时撤销；
   上传接口 `vault:true` 同样只接受管理员会话；
 - 单文件上限 4GB（FAT32 限制）；
 - 仅监听局域网地址，默认不对公网开放。
@@ -220,7 +229,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 
 ## 13. 版本
 
-当前：**2026-11-06.13**
+当前：**2026-11-06.16**
 
 | 版本 | 主要变更 |
 |---|---|
@@ -234,6 +243,9 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
 | `.11` | 「立即清理」说明保留期规则与未清理数量、不再受总开关限制；`/api/cleanup` 返回 `young` / `days` |
 | `.12` | 私密相册独立入口（相册下方）+ 支持直接上传到私密相册；「立即清理」改为立即删除勾选项目（不受保留天数）；管理员密码更新 |
 | `.13` | 上传页去掉私密勾选，改为在私密相册页面内直接上传（自带进度与预览图生成）；手机端私密相册入口移到右上角账户菜单；登录页账号输入框不再提示账号名 |
+| `.14` | 按 EXIF / MP4 拍摄时间归档（修正微信图片日期错乱）；上传失败项一键重试；缩略图重建列出失败明细；剩余空间低于 10% / 5% 提示 |
+| `.15` | 私密相册 **PIN 二次验证**（5 次错误锁 10 分钟，解锁 30 分钟有效）；相册多选支持**重命名 / 修改归档日期** |
+| `.16` | 多选**打包下载**（流式 zip，store 不压缩）；**24 小时只读分享链接**（无需账号，仅限白名单文件，可在设置里撤销） |
 
 ---
 

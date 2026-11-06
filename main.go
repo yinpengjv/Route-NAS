@@ -34,7 +34,7 @@ const maxChunk = 4 << 20 // server-side cap for one PUT, browser sends 2 MiB
 
 // Bump this whenever a new binary is built; /api/version exposes it and
 // /api/update uses "-version" to prove a candidate binary can actually run.
-const buildTag = "2026-11-06.13"
+const buildTag = "2026-11-06.16"
 
 // The ONT has no reliable /etc/localtime. Pin archive dates to Beijing time
 // so a photo taken just after midnight does not land in the previous UTC day.
@@ -83,6 +83,10 @@ type settings struct {
 	CleanTmp          bool `json:"cleanTmp"`
 	CleanBackups      bool `json:"cleanBackups"`
 	CleanTrash        bool `json:"cleanTrash"`
+	// VaultPinHash is the sha256 of the private-album PIN. Empty means the
+	// album opens as soon as an admin is logged in. Never serialised to the
+	// client - settingsPayload() strips it.
+	VaultPinHash string `json:"vaultPinHash,omitempty"`
 }
 
 func defaultSettings() settings {
@@ -230,6 +234,11 @@ type server struct {
 	cfg         settings
 	cleanMu     sync.Mutex
 	lastCleanup time.Time
+	pinMu       sync.Mutex
+	pinFails    map[string]int
+	pinLocked   map[string]time.Time
+	dlMu        sync.Mutex
+	dlJobs      map[string]*zipJob
 }
 
 func (s *server) getSettings() settings {
@@ -363,6 +372,18 @@ func main() {
 	mux.HandleFunc("/api/trash-delete", s.trashDelete)
 	mux.HandleFunc("/api/trash-empty", s.trashEmpty)
 	mux.HandleFunc("/api/vault", s.vaultList)
+	mux.HandleFunc("/api/vault-unlock", s.vaultUnlock)
+	mux.HandleFunc("/api/vault-pin", s.vaultPinSet)
+	mux.HandleFunc("/api/edit", s.editFile)
+	mux.HandleFunc("/api/zip-create", s.zipCreate)
+	mux.HandleFunc("/api/zip", s.zipDownload)
+	mux.HandleFunc("/api/share", s.shareCreate)
+	mux.HandleFunc("/api/shares", s.shareManage)
+	mux.HandleFunc("/api/share-revoke", s.shareManage)
+	mux.HandleFunc("/api/share-info", s.shareInfo)
+	mux.HandleFunc("/api/share-media", s.shareMedia)
+	mux.HandleFunc("/api/share-thumb", s.shareMedia)
+	mux.HandleFunc("/s/", s.sharePage)
 	mux.HandleFunc("/api/vault-move", s.vaultMove)
 	mux.HandleFunc("/api/vault-restore", s.vaultRestore)
 	mux.HandleFunc("/api/vault-delete", s.vaultDelete)
@@ -592,6 +613,9 @@ func (s *server) init(w http.ResponseWriter, r *http.Request) {
 	if req.Vault {
 		if s.roleOf(r) != "admin" {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "只有管理员可以上传到私密相册"})
+			return
+		}
+		if !s.vaultGuard(w, r) {
 			return
 		}
 		destRoot = s.vaultDir
@@ -950,6 +974,9 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "无权访问私密相册", http.StatusForbidden)
 		return
 	}
+	if wantVault && !s.vaultGuard(w, r) {
+		return
+	}
 	var full string
 	var err error
 	if wantVault {
@@ -1217,8 +1244,12 @@ func (s *server) thumb(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		// Posters of private-album items keep the archive's relative path, so
 		// they would otherwise be readable by any logged-in account.
-		if s.roleOf(r) != "admin" && s.vaultHolds(r.URL.Query().Get("f")) {
+		held := s.vaultHolds(r.URL.Query().Get("f"))
+		if s.roleOf(r) != "admin" && held {
 			http.NotFound(w, r)
+			return
+		}
+		if held && !s.vaultGuard(w, r) {
 			return
 		}
 		f, err := os.Open(full)
@@ -1338,6 +1369,9 @@ func (s *server) vaultList(w http.ResponseWriter, r *http.Request) {
 	if !s.adminOnly(w, r, "查看私密相册") {
 		return
 	}
+	if !s.vaultGuard(w, r) {
+		return
+	}
 	files := make([]mediaFile, 0, 32)
 	filepath.Walk(s.vaultDir, func(p string, info os.FileInfo, err error) error {
 		if err != nil || info == nil || info.IsDir() {
@@ -1383,6 +1417,9 @@ func (s *server) vaultMove(w http.ResponseWriter, r *http.Request) {
 	if !s.adminOnly(w, r, "移动文件到私密相册") {
 		return
 	}
+	if !s.vaultGuard(w, r) {
+		return
+	}
 	if r.Method != http.MethodPost {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
@@ -1423,6 +1460,9 @@ func (s *server) vaultRestore(w http.ResponseWriter, r *http.Request) {
 	if !s.adminOnly(w, r, "移出私密相册") {
 		return
 	}
+	if !s.vaultGuard(w, r) {
+		return
+	}
 	if r.Method != http.MethodPost {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
@@ -1461,6 +1501,9 @@ func (s *server) vaultRestore(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) vaultDelete(w http.ResponseWriter, r *http.Request) {
 	if !s.adminOnly(w, r, "彻底删除私密文件") {
+		return
+	}
+	if !s.vaultGuard(w, r) {
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -2225,7 +2268,7 @@ func (s *server) settingsAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
-		writeJSON(w, 200, s.getSettings())
+		writeJSON(w, 200, s.settingsPayload())
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -2240,27 +2283,53 @@ func (s *server) settingsAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "请求格式错误"})
 		return
 	}
+	if err := s.saveSettings(cfg); err != nil {
+		writeJSON(w, 500, map[string]string{"error": "保存失败: " + err.Error()})
+		return
+	}
+	writeJSON(w, 200, map[string]interface{}{"ok": true, "settings": s.settingsPayload()})
+}
+
+// settingsPayload is what the browser sees: every field except the PIN hash,
+// which is replaced by a boolean so the UI can show "已设置 / 未设置".
+func (s *server) settingsPayload() map[string]interface{} {
+	c := s.getSettings()
+	return map[string]interface{}{
+		"uploadLimitKBs":    c.UploadLimitKBs,
+		"downloadLimitKBs":  c.DownloadLimitKBs,
+		"skipExisting":      c.SkipExisting,
+		"slowMode":          c.SlowMode,
+		"cleanEnabled":      c.CleanEnabled,
+		"cleanIntervalDays": c.CleanIntervalDays,
+		"cleanDays":         c.CleanDays,
+		"cleanHistory":      c.CleanHistory,
+		"cleanParts":        c.CleanParts,
+		"cleanTmp":          c.CleanTmp,
+		"cleanBackups":      c.CleanBackups,
+		"cleanTrash":        c.CleanTrash,
+		"vaultPinSet":       c.VaultPinHash != "",
+	}
+}
+
+func (s *server) saveSettings(cfg settings) error {
 	cfg = sanitizeSettings(cfg)
-	s.setMu.Lock()
-	s.cfg = cfg
-	s.setMu.Unlock()
 	p := settingsPath()
 	if p == "" {
-		writeJSON(w, 500, map[string]string{"error": "无法定位设置文件"})
-		return
+		return fmt.Errorf("无法定位设置文件")
 	}
 	b, _ := json.MarshalIndent(cfg, "", "  ")
 	tmp := p + ".tmp"
 	if err := os.WriteFile(tmp, append(b, '\n'), 0644); err != nil {
-		writeJSON(w, 500, map[string]string{"error": "保存失败: " + err.Error()})
-		return
+		return err
 	}
 	if err := os.Rename(tmp, p); err != nil {
 		os.Remove(tmp)
-		writeJSON(w, 500, map[string]string{"error": "保存失败: " + err.Error()})
-		return
+		return err
 	}
-	writeJSON(w, 200, map[string]interface{}{"ok": true, "settings": cfg})
+	s.setMu.Lock()
+	s.cfg = cfg
+	s.setMu.Unlock()
+	return nil
 }
 
 // cleanCounts is one row of the cleanup report.

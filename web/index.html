@@ -118,8 +118,16 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand)}
 .qbar i{display:block;height:100%;width:0;background:var(--brand);border-radius:3px;transition:width .15s}
 .qitem.done .qbar i{background:var(--ok)}
 .qitem.fail .qbar i{background:var(--danger)}
-.state.ok{color:var(--ok)}
+.spacewarn{margin:0 0 12px;background:#FFF1EF;border:1px solid #F6CFC9;border-radius:var(--r2);padding:11px 13px;font-size:12px;color:#A02B1E;display:flex;gap:9px;align-items:flex-start;line-height:1.5}
+.spacewarn b{font-weight:600}
+.spacewarn[data-level="warn"]{background:#FFF8E9;border-color:#F1DDB0;color:#8A5A12}
+.retryfail{margin-top:10px;display:flex;gap:8px;align-items:center;font-size:12px;color:var(--danger)}.state.ok{color:var(--ok)}
 .state.err{color:var(--danger)}
+.rebuildlog{margin-top:10px;border:1px solid var(--line);border-radius:var(--r2);background:#FCFBF9;padding:9px 11px;font-size:11.5px;color:var(--muted);max-height:190px;overflow:auto;line-height:1.65}
+.rebuildlog b{color:var(--danger);font-weight:600}
+.rebuildlog .row{display:flex;gap:6px;justify-content:space-between}
+.sharelist{margin-top:9px;border:1px solid var(--line);border-radius:var(--r2);background:#FCFBF9;padding:8px 11px;font-size:11.5px;color:var(--muted);line-height:1.9}
+.sharelist .row{display:flex;gap:8px;justify-content:space-between;align-items:center}
 .msg{font-size:12.5px;margin-top:12px;min-height:18px}
 .msg.err{color:var(--danger)}
 .msg.ok{color:var(--ok)}
@@ -248,6 +256,8 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand)}
 .modalbox{position:relative;background:var(--surface);border-radius:var(--r);padding:22px;width:100%;max-width:360px;box-shadow:0 20px 60px rgba(27,34,51,.28)}
 .modalbox h3{font-size:16px;font-weight:600}
 .modalbox p{font-size:12.5px;color:var(--muted);line-height:1.7;margin-top:8px;white-space:pre-line}
+.modalinput{width:100%;margin:10px 0 2px;border:1px solid var(--line2);border-radius:10px;padding:11px 12px;font-size:14px;font-family:inherit;color:var(--ink);background:#fff;outline:none}
+.modalinput:focus{border-color:var(--brand)}
 .modalbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;justify-content:flex-end}
 .modalbtns button{border:1px solid var(--line2);background:var(--surface);color:var(--muted);border-radius:var(--r3);padding:9px 14px;font-size:12.5px;font-weight:600}
 .modalbtns button.primary2{background:var(--brand);border-color:var(--brand);color:#fff}
@@ -354,6 +364,7 @@ body.desktop .selbar{bottom:16px}
     </div>
 
     <div class="view" id="viewUpload">
+      <div class="spacewarn" id="spaceWarn" hidden><span>⚠️</span><span id="spaceWarnText"></span></div>
       <section class="herocard">
         <div class="herotop">
           <div><div class="herolabel">已备份</div><div class="heroval" id="heroCount">— 项</div></div>
@@ -385,6 +396,7 @@ body.desktop .selbar{bottom:16px}
           <button id="stop" disabled>暂停</button>
           <button id="clear">清空</button>
         </div>
+        <div class="retryfail" id="retryRow" hidden><span id="retryText"></span><button class="linkbtn" id="retryFailed">重试失败项</button></div>
         <div class="hint" id="skipHint" style="text-align:center;margin-top:6px"></div>
       </section>
       <div class="resumebar" id="resumeBar" hidden><span>↻</span><span id="resumeText"></span><button id="resumeClear">知道了</button></div>
@@ -418,7 +430,7 @@ body.desktop .selbar{bottom:16px}
       <div id="gallery"></div>
       <div class="selbar" id="selBar" hidden>
         <span id="selCount">已选 0 项</span>
-        <button id="selAll">全选</button><button id="selCancel">取消</button><button id="selPrivate" hidden>移入私密相册</button><button id="selDelete">删除选中</button>
+        <button id="selAll">全选</button><button id="selCancel">取消</button><button id="selPrivate" hidden>移入私密相册</button><button id="selEdit" hidden>重命名/改日期</button><button id="selZip">下载</button><button id="selShare">分享</button><button id="selDelete">删除选中</button>
       </div>
       <div class="hint">缩略图由手机浏览器渲染，光猫不做转码。视频点开查看器才加载，避免同时读取多个大文件。HEIC、MKV、AVI 等格式可能无法在线预览，可下载原文件。</div>
     </div>
@@ -511,9 +523,21 @@ body.desktop .selbar{bottom:16px}
         </div>
         <div class="setdiv"></div>
         <div class="setrow">
-          <div><div class="setlabel">重建缩略图</div><div class="mini">为老照片与视频在本机浏览器生成预览图，一次即可；不占用光猫 CPU</div></div>
+          <div><div class="setlabel">私密相册 PIN</div><div class="mini" id="pinState">未设置</div></div>
+          <div style="display:flex;gap:6px"><button class="upbtn" id="pinSetBtn">设置 PIN</button><button class="upbtn" id="pinClearBtn" hidden>清除</button></div>
+        </div>
+        <div class="setdiv"></div>
+        <div class="setrow">
+          <div><div class="setlabel">分享链接</div><div class="mini" id="shareState">没有生效中的链接</div></div>
+          <button class="upbtn" id="shareRevokeAll" hidden>全部撤销</button>
+        </div>
+        <div class="sharelist" id="shareList" hidden></div>
+        <div class="setdiv"></div>
+        <div class="setrow">
+          <div><div class="setlabel">重建缩略图</div><div class="mini">为老照片与视频在本机浏览器生成预览图，只处理缺失的；不占用光猫 CPU</div></div>
           <button class="upbtn" id="rebuildThumbs">开始重建</button>
         </div>
+        <div class="rebuildlog" id="rebuildLog" hidden></div>
         <div class="setdiv"></div>
         <div class="setrow">
           <div><div class="setlabel">定时自动清理</div><div class="mini">开启后每天自动检查一次</div></div>
@@ -568,7 +592,7 @@ body.desktop .selbar{bottom:16px}
   </div>
 </div>
 
-<div id="modal" hidden><div class="modalbg" id="modalBg"></div><div class="modalbox"><h3 id="modalTitle"></h3><p id="modalText"></p><div class="modalbtns" id="modalBtns"></div></div></div>
+<div id="modal" hidden><div class="modalbg" id="modalBg"></div><div class="modalbox"><h3 id="modalTitle"></h3><p id="modalText"></p><input id="modalInput" class="modalinput" hidden><div class="modalbtns" id="modalBtns"></div></div></div>
 <div id="toast" hidden></div>
 
 <script>
@@ -577,6 +601,9 @@ const DEMO = location.protocol === 'file:' || location.pathname.indexOf('/static
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let token = localStorage.getItem('pb_session') || '';
+// Private-album unlock token: lives in sessionStorage, so closing the tab
+// forgets it even while the login session stays valid for a week.
+let vaultToken = sessionStorage.getItem('pb_vault_tok') || '';
 let currentUser = localStorage.getItem('pb_user') || '';
 let currentRole = localStorage.getItem('pb_role') || '';
 if (DEMO) { token = 'demo'; currentUser = 'admin'; currentRole = 'admin'; }
@@ -599,6 +626,7 @@ function fmt(n) {
   if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
   return (n / 1073741824).toFixed(2) + ' GB';
 }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function uptimeText(s) {
   if (!s) return '';
   const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
@@ -619,6 +647,7 @@ function ask(title, text, buttons) {
   const list = buttons || [{ label: '取消', value: false }, { label: '确定', value: true, kind: 'primary2' }];
   $('modalTitle').textContent = title;
   $('modalText').textContent = text || '';
+  $('modalInput').hidden = true;
   const box = $('modalBtns'); box.innerHTML = '';
   $('modal').hidden = false;
   return new Promise(resolve => {
@@ -631,21 +660,78 @@ function ask(title, text, buttons) {
     });
   });
 }
+// Same dialog, with a text field. Resolves to the typed value, or null on cancel.
+function askInput(title, text, opts) {
+  opts = opts || {};
+  $('modalTitle').textContent = title;
+  $('modalText').textContent = text || '';
+  const inp = $('modalInput');
+  inp.hidden = false;
+  inp.type = opts.password ? 'password' : 'text';
+  inp.value = opts.value || '';
+  inp.placeholder = opts.placeholder || '';
+  inp.maxLength = opts.maxlength || 200;
+  inp.setAttribute('inputmode', opts.inputmode || 'text');
+  const box = $('modalBtns'); box.innerHTML = '';
+  $('modal').hidden = false;
+  setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 40);
+  return new Promise(resolve => {
+    const done = v => { $('modal').hidden = true; inp.hidden = true; inp.value = ''; inp.onkeydown = null; resolve(v); };
+    const cancel = document.createElement('button');
+    cancel.textContent = '取消';
+    cancel.onclick = () => done(null);
+    const ok = document.createElement('button');
+    ok.className = 'primary2';
+    ok.textContent = '确定';
+    ok.onclick = () => done(inp.value.trim());
+    box.appendChild(cancel); box.appendChild(ok);
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done(inp.value.trim()); } };
+  });
+}
 $('modalBg').onclick = () => { $('modal').hidden = true; };
 
 async function api(url, opts, skipAuth) {
   opts = opts || {};
   const headers = Object.assign({}, opts.headers || {}, {});
   if (!skipAuth && token) headers['X-Session'] = token;
+  if (vaultToken) headers['X-Vault-Token'] = vaultToken;
   const res = await fetch(url, Object.assign({}, opts, { headers }));
   let data = {};
   try { data = await res.json(); } catch (e) {}
   if (res.status === 401 && !skipAuth) { logout(); throw new Error(data.error || '登录已失效，请重新登录'); }
-  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  if (!res.ok) {
+    const err = new Error(data.error || ('HTTP ' + res.status));
+    err.code = data.code; err.status = res.status;
+    throw err;
+  }
   return data;
 }
-function mediaURL(f, dl, vault) { return '/api/media?f=' + encodeURIComponent(f) + '&s=' + encodeURIComponent(token) + (dl ? '&dl=1' : '') + (vault ? '&vault=1' : ''); }
-function thumbURL(f) { return '/api/thumb?f=' + encodeURIComponent(f) + '&s=' + encodeURIComponent(token); }
+function mediaURL(f, dl, vault) { return '/api/media?f=' + encodeURIComponent(f) + '&s=' + encodeURIComponent(token) + (dl ? '&dl=1' : '') + (vault ? '&vault=1' : '') + (vault && vaultToken ? '&vt=' + encodeURIComponent(vaultToken) : ''); }
+function thumbURL(f, vault) { return '/api/thumb?f=' + encodeURIComponent(f) + '&s=' + encodeURIComponent(token) + (vault && vaultToken ? '&vt=' + encodeURIComponent(vaultToken) : ''); }
+// Asks for the PIN once, keeps the unlock token for the tab.
+async function unlockVault() {
+  if (DEMO) { toast('演示预览，不需要 PIN'); return false; }
+  const pin = await askInput('私密相册已加锁', '请输入 4-8 位 PIN。解锁后本设备 30 分钟内无需再输入。',
+    { password: true, placeholder: '请输入 PIN', inputmode: 'numeric', maxlength: 8 });
+  if (pin == null) return false;
+  if (!pin) { toast('请输入 PIN'); return false; }
+  try {
+    const r = await api('/api/vault-unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: pin }) });
+    vaultToken = r.token || '';
+    if (vaultToken) sessionStorage.setItem('pb_vault_tok', vaultToken); else sessionStorage.removeItem('pb_vault_tok');
+    return true;
+  } catch (e) { toast(e.message); return false; }
+}
+// Runs a vault request; on a locked response it asks for the PIN and retries once.
+async function vaultCall(fn) {
+  try { return await fn(); }
+  catch (e) {
+    if (e.code !== 'vault_locked') throw e;
+    vaultToken = ''; sessionStorage.removeItem('pb_vault_tok');
+    if (!await unlockVault()) throw e;
+    return await fn();
+  }
+}
 const THUMB_W = 320;
 const MEDIA_CONCURRENCY = 4;
 
@@ -705,6 +791,111 @@ async function postThumb(rel, blob) {
     await api('/api/thumb?f=' + encodeURIComponent(rel), { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
     return true;
   } catch (e) { return false; }
+}
+
+// ---- Capture time -------------------------------------------------------
+// file.lastModified is the file's mtime, which is wrong for anything saved
+// out of WeChat/QQ or re-exported. Photos carry the real shot time in EXIF
+// (DateTimeOriginal), videos in the MP4 mvhd header. Both are parsed here in
+// the browser, so the ONT never decodes anything.
+function exifTimeFromBytes(buf) {
+  const dv = new DataView(buf);
+  if (dv.byteLength < 16 || dv.getUint16(0, false) !== 0xFFD8) return 0;
+  let off = 2;
+  while (off + 4 <= dv.byteLength) {
+    if (dv.getUint8(off) !== 0xFF) { off++; continue; }
+    const marker = dv.getUint8(off + 1);
+    if (marker === 0xD8 || marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) { off += 2; continue; }
+    if (marker === 0xDA || marker === 0xD9) return 0; // pixels start, no EXIF seen
+    const len = dv.getUint16(off + 2, false);
+    if (len < 2) return 0;
+    const seg = off + 4, end = off + 2 + len;
+    if (marker === 0xE1 && end <= dv.byteLength && dv.getUint32(seg, false) === 0x45786966) {
+      const tiff = seg + 6;
+      if (tiff + 8 > dv.byteLength) return 0;
+      const le = dv.getUint16(tiff, false) === 0x4949;
+      const r16 = o => (o + 2 <= dv.byteLength ? dv.getUint16(o, le) : 0);
+      const r32 = o => (o + 4 <= dv.byteLength ? dv.getUint32(o, le) : 0);
+      if (r16(tiff + 2) !== 0x002A) return 0;
+      const str = (o, n) => {
+        if (o < 0 || o + n > dv.byteLength) return '';
+        let s = '';
+        for (let i = 0; i < n; i++) { const c = dv.getUint8(o + i); if (!c) break; s += String.fromCharCode(c); }
+        return s;
+      };
+      let exifIFD = 0, fallback = '';
+      const ifd0 = tiff + r32(tiff + 4);
+      const n0 = Math.min(r16(ifd0), 128);
+      for (let i = 0; i < n0; i++) {
+        const e = ifd0 + 2 + i * 12;
+        if (e + 12 > dv.byteLength) break;
+        const tag = r16(e);
+        if (tag === 0x8769) exifIFD = tiff + r32(e + 8);
+        else if (tag === 0x0132) fallback = str(tiff + r32(e + 8), r32(e + 4));
+      }
+      let raw = '';
+      if (exifIFD) {
+        const n1 = Math.min(r16(exifIFD), 128);
+        for (let i = 0; i < n1; i++) {
+          const e = exifIFD + 2 + i * 12;
+          if (e + 12 > dv.byteLength) break;
+          if (r16(e) === 0x9003) { raw = str(tiff + r32(e + 8), r32(e + 4)); break; }
+        }
+      }
+      const m = /^(\d{4})[:\-](\d{2})[:\-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(raw || fallback);
+      if (!m) return 0;
+      // EXIF has no timezone: treat it as the photographer's local wall clock.
+      const t = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+      return (t > 946684800000 && t < Date.now() + 2 * 864e5) ? t : 0;
+    }
+    off = end;
+  }
+  return 0;
+}
+function mp4TimeFromBytes(buf) {
+  const dv = new DataView(buf);
+  const n = dv.byteLength;
+  for (let i = 4; i + 32 < n; i++) {
+    if (dv.getUint32(i, false) !== 0x6D766864) continue; // 'mvhd'
+    // 'mvhd' is a box type: the 4 bytes before it are the box size. Cheap
+    // sanity check that stops a stray match inside mdat from winning.
+    const boxSize = dv.getUint32(i - 4, false);
+    if (boxSize < 16 || boxSize > 4096) continue;
+    const ver = dv.getUint8(i + 4);
+    if (ver > 1) continue;
+    let sec;
+    if (ver === 1) {
+      if (i + 20 > n) continue;
+      sec = Number(dv.getBigUint64(i + 8, false));
+    } else {
+      sec = dv.getUint32(i + 8, false);
+    }
+    if (!sec) continue; // 0 means "unknown" in many encoders
+    // seconds since 1904-01-01 UTC
+    const ms = (sec - 2082844800) * 1000;
+    if (ms > 946684800000 && ms < Date.now() + 2 * 864e5) return ms;
+  }
+  return 0;
+}
+async function captureTime(file) {
+  try {
+    const isVideo = (file.type || '').indexOf('video') >= 0;
+    if (!isVideo) {
+      const head = await file.slice(0, 256 * 1024).arrayBuffer();
+      return exifTimeFromBytes(head) || 0;
+    }
+    // Faststart MP4s carry moov up front; downloaded ones put it at the end,
+    // so look at both ends before giving up on the header timestamp.
+    const head = await file.slice(0, 1024 * 1024).arrayBuffer();
+    const t1 = mp4TimeFromBytes(head);
+    if (t1) return t1;
+    if (file.size > 1024 * 1024) {
+      const tail = await file.slice(Math.max(0, file.size - 2 * 1024 * 1024), file.size).arrayBuffer();
+      const t2 = mp4TimeFromBytes(tail);
+      if (t2) return t2;
+    }
+    return 0;
+  } catch (e) { return 0; }
 }
 const healedThumbs = new Set();
 function healThumbFromImg(img) {
@@ -777,6 +968,23 @@ function renderSys(s) {
   $('d2Total').textContent = s.diskTotal ? '共 ' + fmt(s.diskTotal) : '';
   $('d2Proc').textContent = s.procRss ? ('本程序占用 ' + fmt(s.procRss)) : '';
   $('d2Gor').textContent = s.goroutines ? (s.goroutines + ' 个协程') : '';
+  checkSpace(s);
+}
+// The stick is FAT32: once it fills up uploads fail with a cryptic error.
+// Warn early on the upload screen, refreshed with every system poll.
+function checkSpace(s) {
+  const box = $('spaceWarn'); if (!box) return;
+  if (!s || !s.diskTotal) { box.hidden = true; return; }
+  const pct = s.diskFree / s.diskTotal * 100;
+  if (pct <= 5) {
+    box.hidden = false;
+    box.dataset.level = 'danger';
+    $('spaceWarnText').innerHTML = 'U 盘只剩 <b>' + fmt(s.diskFree) + '</b>（' + pct.toFixed(1) + '%），继续上传可能写满。可在相册里多选删除，或到「管理 → 回收站」清空以释放空间。';
+  } else if (pct <= 10) {
+    box.hidden = false;
+    box.dataset.level = 'warn';
+    $('spaceWarnText').innerHTML = 'U 盘空间偏紧：剩余 <b>' + fmt(s.diskFree) + '</b>（' + pct.toFixed(1) + '%）。';
+  } else { box.hidden = true; }
 }
 const demoSys = { diskFree: 15900000000, diskTotal: 15910000000, memTotal: 500000000, memAvailable: 288000000, procRss: 9200000, goroutines: 14, cpuPercent: 12.4, cpuCount: 2, load1: .35, load5: .42, load15: .38, uptime: 50400 };
 async function loadSystem() {
@@ -890,7 +1098,7 @@ function switchManage(t) {
   if (t === 'history') loadHistory();
   if (t === 'trash') loadTrash();
   if (t === 'device') loadSystem();
-  if (t === 'settings') loadSettings();
+  if (t === 'settings') { loadSettings(); loadShares(); }
 }
 document.querySelectorAll('.mtab').forEach(b => b.onclick = () => switchManage(b.dataset.mtab));
 
@@ -959,15 +1167,20 @@ $('picker').onchange = e => {
   for (const f of files) {
     if (queue.some(q => q.file.name === f.name && q.file.size === f.size && q.file.lastModified === f.lastModified)) continue;
     const dup = knownFiles.has(f.name + '|' + f.size);
-    queue.push({ file: f, el: null, state: dup ? '已存在' : '等待中', pct: dup ? 100 : 0, dup: dup });
+    const item = { file: f, el: null, state: dup ? '已存在' : '等待中', pct: dup ? 100 : 0, dup: dup, mtime: 0 };
+    // Reading EXIF is a few local milliseconds; it runs while the user keeps
+    // picking files and is awaited right before the upload starts.
+    item.mtimeReady = captureTime(f).then(t => { item.mtime = t || f.lastModified || Date.now(); return item.mtime; });
+    queue.push(item);
   }
   e.target.value = '';
   if (hadResume && files.length) { localStorage.removeItem(RESUME_KEY); renderResumeBar(); toast('已匹配上次任务，会从断点继续'); }
+  $('retryRow').hidden = true;
   renderQueue(); $('start').disabled = queue.length === 0 || running;
 };
 $('pick').onclick = () => $('picker').click();
 $('quickPick').onclick = () => { switchView('upload'); $('picker').click(); };
-$('clear').onclick = () => { if (!running) { queue = []; renderQueue(); msg(''); saveResume(); } };
+$('clear').onclick = () => { if (!running) { queue = []; renderQueue(); msg(''); saveResume(); $('retryRow').hidden = true; } };
 
 function renderQueue() {
   const box = $('list'); box.innerHTML = '';
@@ -1017,7 +1230,7 @@ function renderQueueStatsOnly() {
   $('queueStats').textContent = queue.length ? ('共 ' + queue.length + ' 个文件 · ' + parts.join(' · ')) : '';
 }
 async function keepAwake() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
-function initBody(q) { return JSON.stringify({ name: q.file.name, size: q.file.size, mtime: q.file.lastModified || Date.now() }); }
+function initBody(q) { return JSON.stringify({ name: q.file.name, size: q.file.size, mtime: q.mtime || q.file.lastModified || Date.now() }); }
 async function noteEvent(action, q, result) {
   if (DEMO || !token) return;
   try {
@@ -1067,17 +1280,41 @@ async function uploadOne(q) {
     setItem(q, '已完成', 100);
   } catch (e) { setItem(q, '已完成', 100); }
 }
-$('start').onclick = async () => {
+$('start').onclick = () => runQueue();
+$('retryFailed').onclick = () => {
+  if (running) return;
+  queue.forEach(q => { if (q.state.indexOf('失败') === 0) { q.state = '等待中'; q.pct = 0; q.mtime = q.mtime || 0; } });
+  renderQueue();
+  runQueue();
+};
+async function runQueue() {
   if (DEMO) { msg('这是界面预览，请在光猫上打开使用', 'err'); return; }
   if (running || !token) { if (!token) msg('请先登录', 'err'); return; }
+  // Refuse to start when the stick clearly cannot hold the batch: failing
+  // halfway through a big video is worse than stopping up front.
+  if (lastSys && lastSys.diskFree) {
+    const need = queue.filter(q => q.state !== '已完成' && q.state !== '已存在').reduce((a, q) => a + q.file.size, 0);
+    if (need > lastSys.diskFree) {
+      msg('U 盘空间不足：这批需要 ' + fmt(need) + '，可用只有 ' + fmt(lastSys.diskFree) + '。请先删除一些文件再上传。', 'err');
+      return;
+    }
+  }
   running = true; stopped = false; imgPaused = true;
   $('start').disabled = true; $('stop').disabled = false; $('clear').disabled = true;
+  $('retryRow').hidden = true;
   keepAwake();
+  // Wait for the EXIF / MP4 timestamps so photos land in the right month.
+  const waiting = queue.filter(q => q.mtimeReady && !q.mtime);
+  if (waiting.length) {
+    msg('正在读取拍摄时间…', '');
+    await Promise.all(waiting.map(q => q.mtimeReady));
+    msg('', '');
+  }
   let done = 0, failed = 0, skipped = 0;
   const skip = skipPolicy;
   for (const q of queue) {
     if (stopped) break;
-    if (skip && q.dup) { skipped++; await noteEvent('skip', q, 'duplicate'); continue; }
+    if (skip && q.dup && q.state !== '失败') { skipped++; await noteEvent('skip', q, 'duplicate'); continue; }
     if (q.state === '已完成') continue;
     try { await uploadOne(q); if (q.state === '已完成' || q.state === '已存在') done++; }
     catch (e) { failed++; setItem(q, '失败：' + e.message); await noteEvent('fail', q, 'failed'); }
@@ -1085,12 +1322,16 @@ $('start').onclick = async () => {
   running = false; imgPaused = false; flushImages();
   $('start').disabled = false; $('stop').disabled = true; $('clear').disabled = false;
   if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+  const left = queue.filter(q => q.state.indexOf('失败') === 0).length;
+  $('retryRow').hidden = !left;
+  $('retryText').textContent = left ? (left + ' 个文件未能上传') : '';
   const tail = skipped ? '，跳过 ' + skipped + ' 个已备份' : '';
-  msg(failed ? ('完成 ' + done + ' 个，失败 ' + failed + ' 个' + tail + '，可重新上传续传') : ('完成 ' + done + ' 个文件' + tail), failed ? 'err' : 'ok');
+  msg(failed ? ('完成 ' + done + ' 个，失败 ' + failed + ' 个' + tail + '（已自动重试，可点「重试失败」再试）')
+             : ('完成 ' + done + ' 个文件' + tail), failed ? 'err' : 'ok');
   saveResume(); refreshDisk(); loadSystem(); loadHeroCount(); loadKnown();
   if (currentRole === 'admin') { loadHistory(); loadVault(); }
   galleryFiles = []; if (currentView === 'gallery') loadGallery();
-};
+}
 $('stop').onclick = () => { stopped = true; msg('已暂停，点开始上传可继续', ''); };
 
 // Each render bumps mediaGen. A load started for an older render can no
@@ -1239,13 +1480,17 @@ $('clearFilters').onclick = () => {
   document.querySelectorAll('.chip[data-filter]').forEach(x => x.classList.toggle('active', x.dataset.filter === 'all'));
   renderDateFilter(); renderGallery();
 };
-function updateSelCount() { $('selCount').textContent = '已选 ' + selected.size + ' 项'; }
+function updateSelCount() {
+  $('selCount').textContent = '已选 ' + selected.size + ' 项';
+  if ($('selEdit')) $('selEdit').disabled = selected.size !== 1;
+}
 function exitSelect() { selectMode = false; selected.clear(); $('selBar').hidden = true; $('selectMode').textContent = '多选'; renderGallery(); }
 $('selectMode').onclick = () => {
   if (selectMode) { exitSelect(); return; }
   selectMode = true; selected.clear(); $('selBar').hidden = false;
   $('selectMode').textContent = '退出多选';
   $('selPrivate').hidden = currentRole !== 'admin';
+  $('selEdit').hidden = currentRole !== 'admin';
   updateSelCount(); renderGallery();
 };
 $('selCancel').onclick = exitSelect;
@@ -1268,11 +1513,55 @@ $('selPrivate').onclick = async () => {
     [{ label: '取消', value: false }, { label: '移入私密相册', value: true }]))) return;
   if (DEMO) { toast('演示预览，不会真的移动'); exitSelect(); return; }
   try {
-    const r = await api('/api/vault-move', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths }) });
+    const r = await vaultCall(() => api('/api/vault-move', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths }) }));
     exitSelect(); galleryFiles = []; loadGallery(); loadKnown(); loadHeroCount();
     loadHistory(); loadVault();
     toast('已移入私密相册 ' + r.moved + ' 个' + (r.failed ? '，' + r.failed + ' 个失败' : ''));
   } catch (e) { toast('移入失败：' + e.message); }
+};
+$('selEdit').onclick = async () => {
+  const paths = [...selected];
+  if (paths.length !== 1) { toast('请只选一个文件'); return; }
+  const f = galleryFiles.find(x => x.path === paths[0]);
+  if (!f) return;
+  if (DEMO) { toast('演示预览，不会真的修改'); return; }
+  const name = await askInput('重命名', '需要包含扩展名，例如 IMG_2031.jpg', { value: f.name, maxlength: 120 });
+  if (name == null) return;
+  const date = await askInput('归档日期', '格式 2026-11-06，留空表示保持在 ' + (f.date || '当前') + '。修改后会按新日期重新分目录。',
+    { value: f.date || '', maxlength: 10, inputmode: 'numeric' });
+  if (date == null) return;
+  if (name === f.name && (!date || date === f.date)) { toast('没有改动'); return; }
+  try {
+    const r = await api('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: f.path, name: name, date: date }) });
+    exitSelect(); galleryFiles = []; loadGallery(); loadKnown(); loadHeroCount();
+    if (currentRole === 'admin') loadHistory();
+    toast('已保存：' + r.name + (date ? (' · ' + r.dir) : ''));
+  } catch (e) { toast('修改失败：' + e.message); }
+};
+$('selZip').onclick = async () => {
+  const paths = [...selected]; if (!paths.length) return;
+  if (DEMO) { toast('演示预览，不会真的打包'); return; }
+  try {
+    toast('正在打包…');
+    const r = await api('/api/zip-create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths }) });
+    toast('开始下载 ' + r.count + ' 个文件（' + fmt(r.bytes) + '）');
+    // Let the browser's own downloader stream it to disk.
+    location.href = r.url;
+  } catch (e) { toast('打包失败：' + e.message); }
+};
+$('selShare').onclick = async () => {
+  const paths = [...selected]; if (!paths.length) return;
+  if (DEMO) { toast('演示预览，不会真的分享'); return; }
+  try {
+    const r = await api('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths, hours: 24 }) });
+    const url = location.origin + r.url;
+    let copied = false;
+    try { await navigator.clipboard.writeText(url); copied = true; } catch (e) {}
+    await askInput('分享链接（24 小时有效）', copied ? '链接已复制，可直接发给家人。对方只能查看这 ' + r.count + ' 个文件。' : '把这行链接发给家人，对方只能查看这 ' + r.count + ' 个文件。',
+      { value: url, maxlength: 300 });
+    if (currentRole === 'admin') loadShares();
+  } catch (e) { toast('生成失败：' + e.message); }
 };
 function renderGallery() {
   const box = $('gallery'); box.innerHTML = '';
@@ -1605,7 +1894,7 @@ async function loadVault() {
   if (DEMO) { vaultItems = demoFiles().slice(0, 2).map(f => Object.assign({}, f, { vault: true })); renderVault(); return; }
   if (currentRole !== 'admin' || !token) return;
   try {
-    const r = await api('/api/vault');
+    const r = await vaultCall(() => api('/api/vault'));
     vaultItems = (r.files || []).map(f => Object.assign({}, f, { vault: true }));
     renderVault();
   } catch (e) { $('vaultGrid').innerHTML = '<div class="empty">读取失败：' + e.message + '</div>'; }
@@ -1622,7 +1911,7 @@ function renderVault() {
     if (DEMO) th.style.background = 'linear-gradient(135deg,#BFCEDD,#D6CFE0)';
     else if (f.thumb) {
       const im = document.createElement('img');
-      im.dataset.src = thumbURL(f.path); im.alt = f.name;
+      im.dataset.src = thumbURL(f.path, true); im.alt = f.name;
       im.dataset.fallback = mediaURL(f.path, false, true);
       th.appendChild(im);
     } else if (f.type === 'image') {
@@ -1648,7 +1937,7 @@ function renderVault() {
     const b1 = document.createElement('button'); b1.textContent = '移出'; b1.onclick = async () => {
       if (DEMO) { toast('演示预览，不会真的移动'); return; }
       try {
-        await api('/api/vault-restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: [f.path] }) });
+        await vaultCall(() => api('/api/vault-restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: [f.path] }) }));
         toast('已移回普通相册'); loadVault(); loadHistory(); loadHeroCount(); galleryFiles = [];
       } catch (e) { toast('移出失败：' + e.message); }
     };
@@ -1656,7 +1945,7 @@ function renderVault() {
       if (!(await ask('彻底删除', '「' + f.name + '」将被永久删除，无法恢复。', [{ label: '取消', value: false }, { label: '永久删除', value: true, kind: 'danger2' }]))) return;
       if (DEMO) { toast('演示预览，不会真的删除'); return; }
       try {
-        await api('/api/vault-delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: [f.path] }) });
+        await vaultCall(() => api('/api/vault-delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: [f.path] }) }));
         toast('已彻底删除'); loadVault(); loadHistory();
       } catch (e) { toast('删除失败：' + e.message); }
     };
@@ -1681,6 +1970,8 @@ $('vaultFile').onchange = async e => {
 function vaultStat(t, k) { const el = $('vaultStat'); el.textContent = t || ''; el.className = 'upstat' + (k ? ' ' + k : ''); }
 async function uploadToVault(files) {
   if (DEMO) { vaultStat('演示预览，不会真的上传', 'err'); return; }
+  try { await vaultCall(() => api('/api/vault')); }
+  catch (e) { vaultStat('未解锁：' + e.message, 'err'); return; }
   vaultBusy = true;
   const total = files.length;
   let done = 0, failed = 0;
@@ -1730,9 +2021,41 @@ function fillSettings(c) {
   $('setCleanTmp').checked = !!c.cleanTmp;
   $('setCleanBackups').checked = !!c.cleanBackups;
   $('setCleanTrash').checked = !!c.cleanTrash;
+  $('pinState').textContent = c.vaultPinSet ? '已启用：进入私密相册需输入 PIN，本设备解锁后 30 分钟内有效' : '未设置：管理员登录后可直接打开私密相册';
+  $('pinClearBtn').hidden = !c.vaultPinSet;
+  $('pinSetBtn').textContent = c.vaultPinSet ? '修改 PIN' : '设置 PIN';
   toggleCleanOpts();
 }
 function toggleCleanOpts() { $('cleanOpts').hidden = !$('setCleanEnabled').checked; }
+async function loadShares() {
+  if (DEMO || currentRole !== 'admin') return;
+  try {
+    const r = await api('/api/shares');
+    const list = r.shares || [];
+    $('shareState').textContent = list.length ? (list.length + ' 个生效中，到期自动失效') : '没有生效中的链接';
+    $('shareRevokeAll').hidden = !list.length;
+    const box = $('shareList');
+    box.hidden = !list.length;
+    box.innerHTML = '';
+    list.forEach(it => {
+      const row = document.createElement('div'); row.className = 'row';
+      const left = document.createElement('span');
+      left.textContent = it.count + ' 个文件 · 有效至 ' + new Date(it.expires * 1000).toLocaleString('zh-CN') + (it.vault ? ' · 私密' : '');
+      const b = document.createElement('button');
+      b.className = 'linkbtn'; b.textContent = '撤销';
+      b.onclick = async () => {
+        try { await api('/api/share-revoke', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: it.token }) }); loadShares(); }
+        catch (e) { toast('撤销失败：' + e.message); }
+      };
+      row.appendChild(left); row.appendChild(b); box.appendChild(row);
+    });
+  } catch (e) {}
+}
+$('shareRevokeAll').onclick = async () => {
+  if (!(await ask('撤销全部分享', '所有分享链接会立刻失效，家人再打开会提示已失效。'))) return;
+  try { const r = await api('/api/share-revoke', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ all: true }) }); toast('已撤销 ' + r.removed + ' 个链接'); loadShares(); }
+  catch (e) { toast('撤销失败：' + e.message); }
+};
 async function loadSettings() {
   if (DEMO) { fillSettings(demoSettings); return; }
   if (currentRole !== 'admin' || !token) return;
@@ -1769,27 +2092,77 @@ $('rebuildThumbs').onclick = async () => {
   let files;
   try { files = (await api('/api/list?fresh=1')).files || []; }
   catch (e) { setStat('读取列表失败：' + e.message, 'err'); return; }
+  // Only files without a poster: re-running never redoes finished work.
   const todo = files.filter(f => !f.thumb);
-  if (!todo.length) { setStat('所有文件都已有预览图', 'ok'); return; }
-  if (!(await ask('重建缩略图', '将为 ' + todo.length + ' 个文件在本机生成预览图/视频封面，需要逐个读取原文件，可能耗时几分钟。继续？'))) return;
+  $('rebuildLog').hidden = true; $('rebuildLog').innerHTML = '';
+  if (!todo.length) { setStat('所有 ' + files.length + ' 个文件都已有预览图', 'ok'); return; }
+  if (!(await ask('重建缩略图', '还有 ' + todo.length + ' 个文件缺少预览图（共 ' + files.length + ' 个）。将逐个读取原文件并在本机生成，可能耗时几分钟。继续？'))) return;
   rebuilding = true;
   $('rebuildThumbs').disabled = true;
-  let ok = 0, fail = 0;
+  let ok = 0;
+  const fails = [];
   for (let i = 0; i < todo.length; i++) {
     const f = todo[i];
     setStat('生成中 ' + (i + 1) + '/' + todo.length + '：' + f.name, '');
+    let reason = '';
     try {
       const res = await fetch(mediaURL(f.path));
-      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (!res.ok) throw new Error('读取原文件失败 HTTP ' + res.status);
       const blob = await res.blob();
       const thumb = f.type === 'video' ? await makeVideoThumb(blob, 1) : await makeImageThumb(blob);
-      if (thumb && await postThumb(f.path, thumb)) ok++; else fail++;
-    } catch (e) { fail++; }
+      if (!thumb) reason = f.type === 'video' ? '浏览器无法解码该视频（格式不支持）' : '浏览器无法解码该图片（可能是 HEIC）';
+      else if (!await postThumb(f.path, thumb)) reason = '预览图写入 U 盘失败';
+      else ok++;
+    } catch (e) { reason = e.message || '未知错误'; }
+    if (reason) fails.push({ name: f.name, size: f.size, reason: reason });
   }
   rebuilding = false;
   $('rebuildThumbs').disabled = false;
-  setStat('重建完成：成功 ' + ok + '，失败 ' + fail, fail ? 'err' : 'ok');
+  setStat('重建完成：成功 ' + ok + '，失败 ' + fails.length +
+    (fails.length ? '（这些文件在相册里会回退显示原图或占位）' : ''), fails.length ? 'err' : 'ok');
+  if (fails.length) {
+    const box = $('rebuildLog');
+    box.hidden = false;
+    box.innerHTML = '<div style="margin-bottom:6px">失败的 ' + fails.length + ' 个文件：</div>' +
+      fails.map(x => '<div class="row"><span>' + esc(x.name) + '</span><span><b>' + esc(x.reason) + '</b></span></div>').join('');
+  }
   galleryFiles = []; if (currentView === 'gallery') loadGallery();
+};
+$('pinSetBtn').onclick = async () => {
+  if (DEMO) { setStat('演示预览，不会真的保存', 'err'); return; }
+  const hasPin = !$('pinClearBtn').hidden;
+  let oldPin = '';
+  if (hasPin) {
+    const v = await askInput('当前 PIN', '修改私密相册 PIN 前需要验证当前 PIN', { password: true, inputmode: 'numeric', maxlength: 8 });
+    if (v == null) return;
+    oldPin = v;
+  }
+  const pin = await askInput('设置 PIN', '4-8 位数字。设置后打开私密相册需要输入，解锁在本设备保持 30 分钟。',
+    { password: true, inputmode: 'numeric', maxlength: 8 });
+  if (pin == null) return;
+  if (!/^[0-9]{4,8}$/.test(pin)) { setStat('PIN 需为 4-8 位数字', 'err'); return; }
+  const again = await askInput('确认 PIN', '请再次输入相同的 PIN', { password: true, inputmode: 'numeric', maxlength: 8 });
+  if (again == null) return;
+  if (again !== pin) { setStat('两次输入的 PIN 不一致，未保存', 'err'); return; }
+  try {
+    await api('/api/vault-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: pin, oldPin: oldPin }) });
+    // The new PIN invalidates the current unlock token on purpose.
+    vaultToken = ''; sessionStorage.removeItem('pb_vault_tok');
+    setStat('PIN 已保存，下次进入私密相册时生效', 'ok');
+    loadSettings();
+  } catch (e) { setStat('保存失败：' + e.message, 'err'); }
+};
+$('pinClearBtn').onclick = async () => {
+  if (DEMO) return;
+  const oldPin = await askInput('清除 PIN', '清除后，任何登录的管理员都能直接打开私密相册。请输入当前 PIN 确认。',
+    { password: true, inputmode: 'numeric', maxlength: 8 });
+  if (oldPin == null) return;
+  try {
+    await api('/api/vault-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: '', oldPin: oldPin }) });
+    vaultToken = ''; sessionStorage.removeItem('pb_vault_tok');
+    setStat('PIN 已清除', 'ok');
+    loadSettings();
+  } catch (e) { setStat('清除失败：' + e.message, 'err'); }
 };
 $('cleanNow').onclick = async () => {
   if (DEMO) { setStat('演示预览，不会真的清理', 'err'); return; }
