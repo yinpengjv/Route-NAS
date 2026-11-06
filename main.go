@@ -34,7 +34,7 @@ const maxChunk = 4 << 20 // server-side cap for one PUT, browser sends 2 MiB
 
 // Bump this whenever a new binary is built; /api/version exposes it and
 // /api/update uses "-version" to prove a candidate binary can actually run.
-const buildTag = "2026-11-06.9"
+const buildTag = "2026-11-06.11"
 
 // The ONT has no reliable /etc/localtime. Pin archive dates to Beijing time
 // so a photo taken just after midnight does not land in the previous UTC day.
@@ -1017,6 +1017,23 @@ func readMem() (total, avail uint64) {
 	return total * 1024, avail * 1024
 }
 
+// procRSS reads this process's resident set size from /proc/self/statm.
+// It is much cheaper than runtime.ReadMemStats, which stops the world to
+// gather heap stats — worth avoiding on a single-core ONT polled every few
+// seconds.
+func procRSS() uint64 {
+	b, err := os.ReadFile("/proc/self/statm")
+	if err != nil {
+		return 0
+	}
+	f := strings.Fields(string(b))
+	if len(f) < 2 {
+		return 0
+	}
+	pages, _ := strconv.ParseUint(f[1], 10, 64)
+	return pages * uint64(os.Getpagesize())
+}
+
 func readCPU() (busy, total uint64) {
 	b, err := os.ReadFile("/proc/stat")
 	if err != nil {
@@ -1086,6 +1103,7 @@ func (s *server) system(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]interface{}{
 		"diskFree": free, "diskTotal": total,
 		"memTotal": memTotal, "memAvailable": memAvail,
+		"procRss": procRSS(), "goroutines": runtime.NumGoroutine(),
 		"cpuPercent": cpu, "cpuCount": runtime.NumCPU(),
 		"load1": load1, "load5": load5, "load15": load15,
 		"uptime": uptime,
@@ -2223,7 +2241,8 @@ func (s *server) settingsAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]interface{}{"ok": true, "settings": cfg})
 }
 
-type cleanupReport struct {
+// cleanCounts is one row of the cleanup report.
+type cleanCounts struct {
 	History int `json:"history"`
 	Parts   int `json:"parts"`
 	Backups int `json:"backups"`
@@ -2231,8 +2250,17 @@ type cleanupReport struct {
 	Trash   int `json:"trash"`
 }
 
-func (r cleanupReport) total() int {
-	return r.History + r.Parts + r.Backups + r.Tmp + r.Trash
+func (c cleanCounts) total() int {
+	return c.History + c.Parts + c.Backups + c.Tmp + c.Trash
+}
+
+type cleanupReport struct {
+	cleanCounts
+	// Young counts what exists but is still inside the retention window, so
+	// the UI can explain "nothing was cleaned because it is only 2 days old"
+	// instead of silently reporting zeros.
+	Young cleanCounts `json:"young"`
+	Days  int         `json:"days"`
 }
 
 // maybeCleanup runs the daily check: only when cleanup is enabled and the
@@ -2250,7 +2278,7 @@ func (s *server) maybeCleanup() {
 	if !due {
 		return
 	}
-	if rep := s.runCleanup(); rep.total() > 0 {
+	if rep := s.runCleanup(false); rep.total() > 0 {
 		s.cleanMu.Lock()
 		s.lastCleanup = time.Now()
 		s.cleanMu.Unlock()
@@ -2259,13 +2287,18 @@ func (s *server) maybeCleanup() {
 
 // runCleanup removes aged upload-log lines, abandoned .part checkpoints,
 // stray temporary files and (opt-in) the binary backup / old trash files.
-// It first scans for anything that qualifies; if there is nothing to clean it
-// returns immediately without touching a single file.
-func (s *server) runCleanup() cleanupReport {
+// It first scans for anything that qualifies; if there is nothing old enough
+// it returns immediately without touching a single file.
+// manual=true is the "立即清理" button: it ignores the schedule toggle (the
+// button is an explicit request) but still honours the retention window, so a
+// photo deleted two minutes ago is never purged by accident.
+func (s *server) runCleanup(manual bool) cleanupReport {
 	var rep cleanupReport
-	var found cleanupReport // what the read-only scan saw; rep counts real deletions
+	var found cleanCounts // aged items seen by the read-only scan
+	var young cleanCounts // items that exist but are not old enough yet
 	cfg := s.getSettings()
-	if !cfg.CleanEnabled {
+	rep.Days = cfg.CleanDays
+	if !cfg.CleanEnabled && !manual {
 		return rep
 	}
 	cutoff := time.Now().Add(-time.Duration(cfg.CleanDays) * 24 * time.Hour)
@@ -2283,13 +2316,18 @@ func (s *server) runCleanup() cleanupReport {
 			}
 		}
 		found.History = len(lines) - len(out)
+		young.History = len(out)
 		histPath, histOut = p, out
 		s.histMu.Unlock()
 	}
 	if cfg.CleanParts {
 		filepath.Walk(s.tmpDir, func(p string, info os.FileInfo, err error) error {
-			if err == nil && info != nil && !info.IsDir() && strings.HasSuffix(p, ".part") && info.ModTime().Before(cutoff) {
-				found.Parts++
+			if err == nil && info != nil && !info.IsDir() && strings.HasSuffix(p, ".part") {
+				if info.ModTime().Before(cutoff) {
+					found.Parts++
+				} else {
+					young.Parts++
+				}
 			}
 			return nil
 		})
@@ -2307,23 +2345,36 @@ func (s *server) runCleanup() cleanupReport {
 		if !strings.HasSuffix(n, ".new") && !strings.HasSuffix(n, ".tmp") {
 			continue
 		}
-		if info, err := e.Info(); err == nil && info.ModTime().Before(cutoff) {
-			found.Tmp++
+		if info, err := e.Info(); err == nil {
+			if info.ModTime().Before(cutoff) {
+				found.Tmp++
+			} else {
+				young.Tmp++
+			}
 		}
 	}
 	if cfg.CleanBackups {
-		if st, err := os.Stat(selfPath() + ".bak"); err == nil && st.ModTime().Before(cutoff) {
-			found.Backups++
+		if st, err := os.Stat(selfPath() + ".bak"); err == nil {
+			if st.ModTime().Before(cutoff) {
+				found.Backups++
+			} else {
+				young.Backups++
+			}
 		}
 	}
 	if cfg.CleanTrash {
 		filepath.Walk(s.trashDir, func(p string, info os.FileInfo, err error) error {
-			if err == nil && info != nil && !info.IsDir() && info.ModTime().Before(cutoff) && mediaType(info.Name()) != "" {
-				found.Trash++
+			if err == nil && info != nil && !info.IsDir() && mediaType(info.Name()) != "" {
+				if info.ModTime().Before(cutoff) {
+					found.Trash++
+				} else {
+					young.Trash++
+				}
 			}
 			return nil
 		})
 	}
+	rep.Young = young
 	if found.total() == 0 {
 		return rep
 	}
@@ -2389,10 +2440,11 @@ func (s *server) cleanupAPI(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
 	}
-	rep := s.runCleanup()
+	rep := s.runCleanup(true)
 	s.invalidateList()
 	writeJSON(w, 200, map[string]interface{}{
 		"ok": true, "history": rep.History, "parts": rep.Parts,
 		"backups": rep.Backups, "tmp": rep.Tmp, "trash": rep.Trash,
+		"young": rep.Young, "days": rep.Days,
 	})
 }

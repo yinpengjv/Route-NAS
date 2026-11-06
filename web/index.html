@@ -439,6 +439,8 @@ body.desktop .selbar{bottom:16px}
           <div class="stat"><label>系统负载</label><div class="v" id="d2Load">—</div><div class="bar" id="d2LoadWrap"><i id="d2LoadBar"></i></div></div>
         </div>
         <div class="statfoot"><span id="d2Up"></span><span id="d2Total"></span></div>
+        <div class="statfoot" style="margin-top:6px"><span id="d2Proc"></span><span id="d2Gor"></span></div>
+        <div class="hint">「可用」是整机剩余内存（含可回收缓存）。本程序自身通常只占几 MB；数值小幅波动属正常，长期只涨不落才需要担心。</div>
         <div class="hint">上传或看大图时 CPU 会升高属正常现象。服务已以降低优先级运行，并限制同时传输数量；若仍担心，可由管理员在「设置」里开启低速模式或调低限速。</div>
       </section>
       <section class="card" id="mUpdate" hidden>
@@ -529,7 +531,7 @@ body.desktop .selbar{bottom:16px}
         </div>
         <div class="uprow"><button class="upbtn" id="setSave">保存设置</button><button class="upbtn" id="cleanNow">立即清理</button></div>
         <div class="upstat" id="setStat"></div>
-        <div class="hint">总开关、周期与各项目开关都保存在 U 盘，改完立即生效，无需重启服务。程序备份与回收站默认不清理，避免误删还能恢复的数据；「立即清理」不受周期限制，随时可手动执行。</div>
+        <div class="hint">总开关、周期与各项目开关都保存在 U 盘，改完立即生效，无需重启服务。「立即清理」不受周期与总开关限制，但<b>始终遵守保留天数</b>：只有超过该天数的记录、残留分片、临时文件、旧程序备份与回收站文件才会被删除；今天刚删的照片不会被清掉，要立刻清空请用「回收站 → 清空回收站」。</div>
       </section>
     </div>
   </main>
@@ -765,8 +767,10 @@ function renderSys(s) {
   $('d2Load').textContent = $('loadTxt').textContent; setBar('d2LoadBar', 'd2LoadWrap', s.load1 ? Math.min(100, s.load1 / Math.max(1, s.cpuCount) * 100) : 0);
   $('d2Up').textContent = uptimeText(s.uptime);
   $('d2Total').textContent = s.diskTotal ? '共 ' + fmt(s.diskTotal) : '';
+  $('d2Proc').textContent = s.procRss ? ('本程序占用 ' + fmt(s.procRss)) : '';
+  $('d2Gor').textContent = s.goroutines ? (s.goroutines + ' 个协程') : '';
 }
-const demoSys = { diskFree: 15900000000, diskTotal: 15910000000, memTotal: 500000000, memAvailable: 288000000, cpuPercent: 12.4, cpuCount: 2, load1: .35, load5: .42, load15: .38, uptime: 50400 };
+const demoSys = { diskFree: 15900000000, diskTotal: 15910000000, memTotal: 500000000, memAvailable: 288000000, procRss: 9200000, goroutines: 14, cpuPercent: 12.4, cpuCount: 2, load1: .35, load5: .42, load15: .38, uptime: 50400 };
 async function loadSystem() {
   if (DEMO) { renderSys(demoSys); return; }
   if (!token) return;
@@ -1725,11 +1729,27 @@ $('rebuildThumbs').onclick = async () => {
 };
 $('cleanNow').onclick = async () => {
   if (DEMO) { setStat('演示预览，不会真的清理', 'err'); return; }
-  if (!(await ask('立即清理', '将按当前开关与保留天数，清理过期的记录、残留分片与临时文件。'))) return;
+  if (!(await ask('立即清理', '只清理「超过保留天数」的内容：记录、残留分片、临时文件，以及（按开关）旧程序备份和回收站文件。今天刚删的文件不会被动到。'))) return;
   try {
     const r = await api('/api/cleanup', { method: 'POST' });
-    setStat('已清理：记录 ' + r.history + ' 条 · 分片 ' + r.parts + ' 个 · 临时文件 ' + r.tmp + ' 个 · 备份 ' + r.backups + ' 个 · 回收站 ' + r.trash + ' 个', 'ok');
-    loadHistory(); loadTrash(); loadHeroCount();
+    const done = r.history + r.parts + r.tmp + r.backups + r.trash;
+    const y = r.young || {};
+    const pend = [];
+    if (y.trash) pend.push('回收站 ' + y.trash + ' 项');
+    if (y.backups) pend.push('旧程序备份 ' + y.backups + ' 个');
+    if (y.parts) pend.push('分片 ' + y.parts + ' 个');
+    if (y.tmp) pend.push('临时文件 ' + y.tmp + ' 个');
+    if (y.history) pend.push('记录 ' + y.history + ' 条');
+    if (done) {
+      setStat('已清理：记录 ' + r.history + ' 条 · 分片 ' + r.parts + ' 个 · 临时文件 ' + r.tmp + ' 个 · 备份 ' + r.backups + ' 个 · 回收站 ' + r.trash + ' 个' +
+        (pend.length ? '；另有 ' + pend.join('、') + ' 未满 ' + (r.days || 30) + ' 天，保留' : ''), 'ok');
+    } else if (pend.length) {
+      setStat('没有超过 ' + (r.days || 30) + ' 天的内容可清理。仍在保留期内：' + pend.join('、') +
+        '。要立刻清空回收站，请到「回收站 → 清空回收站」。', '');
+    } else {
+      setStat('没有需要清理的内容', 'ok');
+    }
+    loadHistory(); loadTrash(); loadHeroCount(); loadVersion();
   } catch (e) { setStat('清理失败：' + e.message, 'err'); }
 };
 
