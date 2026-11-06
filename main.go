@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -34,7 +35,7 @@ const maxChunk = 4 << 20 // server-side cap for one PUT, browser sends 2 MiB
 
 // Bump this whenever a new binary is built; /api/version exposes it and
 // /api/update uses "-version" to prove a candidate binary can actually run.
-const buildTag = "2026-11-06.16"
+const buildTag = "2026-11-06.17"
 
 // The ONT has no reliable /etc/localtime. Pin archive dates to Beijing time
 // so a photo taken just after midnight does not land in the previous UTC day.
@@ -532,6 +533,9 @@ func (s *server) page(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 500)
 		return
 	}
+	// The page compares this tag with /api/version so an old tab can offer a
+	// reload instead of running stale markup after an update.
+	b = bytes.Replace(b, []byte("__BUILD__"), []byte(buildTag), 1)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Write(b)

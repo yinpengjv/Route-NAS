@@ -341,10 +341,10 @@ p.sub{margin:6px 0 0;color:var(--muted);font-size:12.5px}
 .badge{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.55);color:#fff;font-size:10px;padding:2px 6px;border-radius:999px}
 .empty{padding:60px 20px;text-align:center;color:var(--muted)}
 footer{text-align:center;color:var(--muted);font-size:11.5px;padding:16px}
-viewer{position:fixed;inset:0;background:#000;display:none;align-items:center;justify-content:center;z-index:9}
-viewer.on{display:flex}
-viewer img,viewer video{max-width:100%;max-height:100%}
-viewer .close{position:absolute;top:14px;right:16px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:18px}
+#viewer{position:fixed;inset:0;background:#000;display:none;align-items:center;justify-content:center;z-index:9}
+#viewer.on{display:flex}
+#viewer img,#viewer video{max-width:100%;max-height:100%}
+#viewer .close{position:absolute;top:14px;right:16px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:18px}
 </style></head>
 <body>
 <header><h1>分享的照片</h1><p class="sub" id="sub">加载中…</p></header>
@@ -365,7 +365,16 @@ fetch('/api/share-info?t='+encodeURIComponent(T)).then(r=>r.json()).then(functio
     var url = '/api/share-media?t='+encodeURIComponent(T)+'&f='+encodeURIComponent(f.path);
     var thumb = '/api/share-thumb?t='+encodeURIComponent(T)+'&f='+encodeURIComponent(f.path);
     var el;
-    if(f.type==='video'){ el=document.createElement('video'); el.preload='metadata'; el.muted=true; el.src=url; }
+    if(f.type==='video'){
+      // A cover stored by the gallery renders on every browser; a <video> with
+      // preload=metadata does not paint a frame on some Android browsers.
+      el=document.createElement('img'); el.loading='lazy'; el.src=thumb;
+      el.onerror=function(){
+        var v=document.createElement('video'); v.preload='metadata'; v.muted=true; v.playsInline=true;
+        v.setAttribute('playsinline',''); v.src=url+(url.indexOf('#')===-1?'#t=0.1':'');
+        if(el.parentNode) el.parentNode.replaceChild(v,el);
+      };
+    }
     else { el=document.createElement('img'); el.loading='lazy'; el.src=thumb; el.onerror=function(){ el.src=url; }; }
     cell.appendChild(el);
     if(f.type==='video'){ var b=document.createElement('span'); b.className='badge'; b.textContent='视频'; cell.appendChild(b); }

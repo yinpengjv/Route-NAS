@@ -263,6 +263,10 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand)}
 .modalbtns button.primary2{background:var(--brand);border-color:var(--brand);color:#fff}
 .modalbtns button.danger2{background:var(--danger);border-color:var(--danger);color:#fff}
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:12.5px;z-index:70;max-width:86%;text-align:center;box-shadow:0 8px 24px rgba(27,34,51,.22)}
+/* Shown when the page in this tab is older than the running service: a single
+   page app never reloads itself, so a stale tab silently lacks new features. */
+#verBanner{position:fixed;left:0;right:0;top:0;z-index:80;background:var(--brand);color:#fff;font-size:12.5px;line-height:1.4;padding:calc(9px + env(safe-area-inset-top)) 14px 9px;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center;box-shadow:0 2px 12px rgba(63,75,216,.28)}
+#verBanner button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:999px;padding:5px 13px;font-size:12px;font-weight:600;flex:none}
 
 .setgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:14px}
 .setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 13px;background:var(--surface2);border:1px solid var(--line);border-radius:var(--r2)}
@@ -292,6 +296,8 @@ body.desktop .selbar{bottom:16px}
 </style>
 </head>
 <body>
+
+<div id="verBanner" hidden><span id="verBannerText"></span><button id="verReload">立即刷新</button></div>
 
 <div id="loginView" hidden>
   <div class="loginwrap">
@@ -639,6 +645,7 @@ function setBar(barId, wrapId, pct) {
 }
 function msg(text, kind) { const el = $('msg'); el.textContent = text || ''; el.className = 'msg' + (kind ? ' ' + kind : ''); }
 let toastTimer = null;
+let modalDismiss = null; // settles the open ask()/askInput() promise on backdrop tap
 function toast(text) {
   const el = $('toast'); el.textContent = text; el.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
@@ -651,11 +658,15 @@ function ask(title, text, buttons) {
   const box = $('modalBtns'); box.innerHTML = '';
   $('modal').hidden = false;
   return new Promise(resolve => {
+    const close = v => { modalDismiss = null; $('modal').hidden = true; resolve(v); };
+    // Tapping the backdrop must settle the promise too, otherwise every
+    // `await ask(...)` after it hangs and the next dialog looks dead.
+    modalDismiss = () => close(false);
     list.forEach(b => {
       const el = document.createElement('button');
       el.textContent = b.label;
       if (b.kind) el.className = b.kind;
-      el.onclick = () => { $('modal').hidden = true; resolve(b.value); };
+      el.onclick = () => close(b.value);
       box.appendChild(el);
     });
   });
@@ -676,7 +687,13 @@ function askInput(title, text, opts) {
   $('modal').hidden = false;
   setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 40);
   return new Promise(resolve => {
-    const done = v => { $('modal').hidden = true; inp.hidden = true; inp.value = ''; inp.onkeydown = null; resolve(v); };
+    const done = v => {
+      modalDismiss = null;
+      $('modal').hidden = true; inp.hidden = true; inp.value = '';
+      inp.onkeydown = null; resolve(v);
+    };
+    // Backdrop tap counts as cancel (see ask()).
+    modalDismiss = () => done(null);
     const cancel = document.createElement('button');
     cancel.textContent = '取消';
     cancel.onclick = () => done(null);
@@ -688,7 +705,10 @@ function askInput(title, text, opts) {
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done(inp.value.trim()); } };
   });
 }
-$('modalBg').onclick = () => { $('modal').hidden = true; };
+$('modalBg').onclick = () => {
+  if (modalDismiss) modalDismiss();
+  else $('modal').hidden = true;
+};
 
 async function api(url, opts, skipAuth) {
   opts = opts || {};
@@ -707,6 +727,27 @@ async function api(url, opts, skipAuth) {
   return data;
 }
 function mediaURL(f, dl, vault) { return '/api/media?f=' + encodeURIComponent(f) + '&s=' + encodeURIComponent(token) + (dl ? '&dl=1' : '') + (vault ? '&vault=1' : '') + (vault && vaultToken ? '&vt=' + encodeURIComponent(vaultToken) : ''); }
+
+// This page is one document: it is fetched once, then only talks to the API.
+// A tab left open across an update keeps running the old markup and silently
+// misses new buttons, which looks exactly like "the feature does not work".
+// Compare the build tag embedded in this page with the running service and
+// offer a reload instead of leaving the user to guess.
+const PAGE_BUILD = '__BUILD__';
+async function checkBuild() {
+  if (DEMO || !token) return;
+  try {
+    const r = await fetch('/api/version', { headers: { 'X-Session': token } });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d.version || d.version === PAGE_BUILD) { $('verBanner').hidden = true; return; }
+    $('verBannerText').textContent = '服务已更新到 v' + d.version + '，这个页面还是旧版';
+    $('verBanner').hidden = false;
+  } catch (e) {}
+}
+$('verReload').onclick = () => { location.reload(); };
+setInterval(checkBuild, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkBuild(); });
 function thumbURL(f, vault) { return '/api/thumb?f=' + encodeURIComponent(f) + '&s=' + encodeURIComponent(token) + (vault && vaultToken ? '&vt=' + encodeURIComponent(vaultToken) : ''); }
 // Asks for the PIN once, keeps the unlock token for the tab.
 async function unlockVault() {
@@ -1036,6 +1077,7 @@ function showApp() {
   renderAccount();
   loadSystem(); refreshDisk(); loadHeroCount(); loadKnown(); loadVersion(); loadUploadPolicy();
   renderResumeBar();
+  checkBuild();
   if (currentRole === 'admin') { loadHistory(); loadTrash(); }
 }
 function showLogin() {
