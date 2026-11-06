@@ -215,6 +215,9 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand)}
 .tthumb video{width:100%;height:100%;object-fit:cover;display:block;background:#E4E9F0}
 .tthumb .vt{position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:rgba(27,34,51,.62);display:flex;align-items:center;justify-content:center}
 .tthumb .vt svg{width:10px;height:10px;fill:#fff}
+/* No poster could be produced (HEVC/unsupported): label the tile instead of
+   leaving an unexplained grey square. */
+.vfail::after{content:'无预览 · 点开看说明';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:10.5px;line-height:1.5;color:var(--faint);text-align:center;width:86%;pointer-events:none}
 .tname{font-size:10.5px;padding:7px 8px 3px;word-break:break-all;line-height:1.35;max-height:32px;overflow:hidden}
 .tacts{display:flex;gap:5px;padding:5px 8px 8px}
 .tacts button{flex:1;border:1px solid var(--line2);background:var(--surface);border-radius:7px;padding:5px 2px;font-size:10.5px;font-weight:600;color:var(--brand)}
@@ -518,7 +521,7 @@ body.desktop .selbar{bottom:16px}
         <div class="setgrid">
           <div class="setrow">
             <div><div class="setlabel">上传限速</div><div class="mini">影响手机上传照片 / 视频</div></div>
-            <select class="sel" id="setUpload"><option value="0">不限速</option><option value="256">256 KB/s</option><option value="512">512 KB/s</option><option value="1024">1 MB/s</option><option value="2048">2 MB/s</option><option value="4096">4 MB/s</option><option value="8192">8 MB/s</option><option value="10240">10 MB/s</option></select>
+            <select class="sel" id="setUpload"><option value="0">不限速</option><option value="2048">2 MB/s</option><option value="4096">4 MB/s</option><option value="8192">8 MB/s</option><option value="10240">10 MB/s</option><option value="15360">15 MB/s</option></select>
           </div>
           <div class="setrow">
             <div><div class="setlabel">下载限速</div><div class="mini">影响相册预览、大图与下载</div></div>
@@ -834,6 +837,32 @@ function makeVideoThumb(fileOrBlob, at) {
     setTimeout(() => finish(!!v.videoWidth), 8000);
     v.src = url;
   });
+}
+// Chromium (and Honor's browser) cannot decode HEVC: such a file gives sound
+// over a black picture and no poster frame. Sniff the sample entry so the UI
+// can say why instead of showing an unexplained empty tile.
+function bytesHave(buf, str) {
+  const n = str.length;
+  for (let i = 0; i + n <= buf.length; i++) {
+    let j = 0;
+    while (j < n && buf[i + j] === str.charCodeAt(j)) j++;
+    if (j === n) return true;
+  }
+  return false;
+}
+async function videoCodec(blob) {
+  const win = 2 << 20;
+  const read = async (start, len) => {
+    try { return new Uint8Array(await blob.slice(start, start + len).arrayBuffer()); } catch (e) { return null; }
+  };
+  const head = await read(0, Math.min(blob.size, win));
+  const tail = blob.size > win ? await read(Math.max(0, blob.size - win), win) : null;
+  const has = s => (head && bytesHave(head, s)) || (tail && bytesHave(tail, s));
+  if (has('hvc1') || has('hev1') || has('dvh1') || has('dvhe')) return 'h265';
+  if (has('avc1') || has('avc3')) return 'h264';
+  if (has('av01')) return 'av1';
+  if (has('vp09')) return 'vp9';
+  return '';
 }
 async function postThumb(rel, blob) {
   if (!blob) return false;
@@ -1351,8 +1380,12 @@ async function uploadOne(q) {
     setItem(q, '生成预览', 100);
     const isVideo = (q.file.type || '').indexOf('video') >= 0;
     const thumb = isVideo ? await makeVideoThumb(q.file, 1) : await makeImageThumb(q.file);
-    if (thumb && fin.path) await postThumb(fin.path, thumb);
-    setItem(q, '已完成', 100);
+    if (thumb && fin.path) { await postThumb(fin.path, thumb); setItem(q, '已完成', 100); }
+    else if (isVideo) {
+      // Say it in the queue row: uploading worked, only the poster is missing.
+      const codec = await videoCodec(q.file);
+      setItem(q, codec === 'h265' ? '已完成 · H.265 无预览' : '已完成 · 无预览', 100);
+    } else setItem(q, '已完成', 100);
   } catch (e) { setItem(q, '已完成', 100); }
 }
 $('start').onclick = () => runQueue();
@@ -1412,6 +1445,11 @@ $('stop').onclick = () => { stopped = true; msg('已暂停，点开始上传可�
 // Each render bumps mediaGen. A load started for an older render can no
 // longer tie up the concurrency gate when it (or its timeout) finishes late.
 let mediaGen = 0;
+function failFrame(el) {
+  el.style.visibility = 'hidden';
+  const box = el.parentNode;
+  if (box && box.classList) box.classList.add('vfail');
+}
 function enqueueMedia(el) {
   if (imgPaused || imgLoading >= MEDIA_CONCURRENCY) { imgPending.push(el); return; }
   imgLoading++;
@@ -1425,7 +1463,12 @@ function enqueueMedia(el) {
   };
   // A video can silently never fire load/seek/error (unsupported container,
   // preload refused, …). A hard deadline guarantees the slot is released.
-  const deadline = setTimeout(done, 6000);
+  const deadline = setTimeout(() => {
+    // Metadata arrived but no frame ever painted: HEVC and friends. Mark the
+    // tile so it reads "无预览" instead of sitting there as an empty box.
+    if (el.tagName === 'VIDEO' && !el.videoWidth) failFrame(el);
+    done();
+  }, 6000);
   const finish = () => { clearTimeout(deadline); done(); };
   if (el.tagName === 'VIDEO') {
     const vsrc = el.dataset.vsrc;
@@ -1443,7 +1486,7 @@ function enqueueMedia(el) {
     el.addEventListener('loadeddata', finish, { once: true });
     el.addEventListener('canplay', finish, { once: true });
     el.addEventListener('seeked', finish, { once: true });
-    el.addEventListener('error', () => { el.style.visibility = 'hidden'; finish(); }, { once: true });
+    el.addEventListener('error', () => { failFrame(el); finish(); }, { once: true });
   } else {
     const src = el.dataset.src;
     if (!src) { finish(); return; }
@@ -1741,12 +1784,26 @@ function renderViewer() {
     } else {
       const v = document.createElement('video');
       v.src = url; v.controls = true; v.autoplay = true; v.playsInline = true;
+      // HEVC decodes audio fine but not video in these browsers: metadata
+      // arrives with videoWidth 0 and playback is sound over a black frame.
+      let noPicture = false;
+      const checkPicture = () => {
+        if (noPicture || v.videoWidth) return;
+        noPicture = true;
+        try { v.pause(); } catch (e) {}
+        stage.innerHTML = '<div class="unsupported-big">这个视频只有声音、没有画面<br>' +
+          '它是 <b>H.265 / HEVC</b> 编码，浏览器能解音频但解不了视频轨。<br>' +
+          '点右上角「下载」用本地播放器看，或在电脑上转成 H.264 再上传。</div>';
+      };
       v.addEventListener('loadedmetadata', () => {
         const dim = v.videoWidth ? v.videoWidth + '×' + v.videoHeight : '';
         const dur = isFinite(v.duration) ? Math.round(v.duration) + ' 秒' : '';
         infoExtra = [dim, dur].filter(Boolean).join(' · '); renderInfo();
+        checkPicture();
       });
+      v.addEventListener('loadeddata', () => { if (!v.videoWidth) checkPicture(); });
       v.onerror = () => { stage.innerHTML = '<div class="unsupported-big">浏览器无法播放这个格式（如 MKV/AVI）<br>可以下载原文件</div>'; };
+      setTimeout(() => { if (!v.videoWidth && $('stage').contains(v)) checkPicture(); }, 4000);
       stage.appendChild(v);
     }
   }
@@ -2064,7 +2121,7 @@ async function uploadToVault(files) {
   vaultBusy = true;
   $('vaultUpload').disabled = true;
   const total = files.length;
-  let done = 0, skipped = 0, failed = 0;
+  let done = 0, skipped = 0, failed = 0, h265 = 0;
   const failNames = [];
   for (let i = 0; i < total; i++) {
     const file = files[i];
@@ -2089,12 +2146,14 @@ async function uploadToVault(files) {
         const isVideo = (file.type || '').indexOf('video') >= 0;
         const thumb = isVideo ? await makeVideoThumb(file, 1) : await makeImageThumb(file);
         if (thumb && fin.path) await postThumb(fin.path, thumb);
+        else if (isVideo && (await videoCodec(file)) === 'h265') h265++;
       } catch (e) {}
     } catch (err) { failed++; failNames.push(file.name); }
   }
   vaultStat('完成 ' + done + ' 个' + (skipped ? '，已存在跳过 ' + skipped + ' 个' : '') +
-    (failed ? '，失败 ' + failed + ' 个（' + failNames.slice(0, 3).join('、') + (failNames.length > 3 ? ' 等' : '') + '）' : ''),
-    failed ? 'err' : 'ok');
+    (failed ? '，失败 ' + failed + ' 个（' + failNames.slice(0, 3).join('、') + (failNames.length > 3 ? ' 等' : '') + '）' : '') +
+    (h265 ? '；其中 ' + h265 + ' 个是 H.265，浏览器只能放声音、没法显示画面，可下载后用播放器看' : ''),
+    failed ? 'err' : (h265 ? '' : 'ok'));
   vaultBusy = false;
   $('vaultUpload').disabled = false;
   loadVault(); loadHeroCount(); loadHistory();
@@ -2102,8 +2161,19 @@ async function uploadToVault(files) {
 
 function setStat(t, k) { const el = $('setStat'); el.textContent = t || ''; el.className = 'upstat' + (k ? ' ' + k : ''); }
 const demoSettings = { uploadLimitKBs: 0, downloadLimitKBs: 0, skipExisting: true, slowMode: false, cleanEnabled: true, cleanIntervalDays: 1, cleanDays: 30, cleanHistory: true, cleanParts: true, cleanTmp: true, cleanBackups: false, cleanTrash: false };
+// A saved limit may no longer be one of the presets: keep showing the real
+// value instead of silently falling back to the first option.
+function setLimitSelect(sel, kb) {
+  sel.value = String(kb);
+  if (sel.value !== String(kb)) {
+    const o = document.createElement('option');
+    o.value = String(kb);
+    o.textContent = kb % 1024 ? kb + ' KB/s' : (kb / 1024) + ' MB/s';
+    sel.appendChild(o); sel.value = String(kb);
+  }
+}
 function fillSettings(c) {
-  $('setUpload').value = String(c.uploadLimitKBs || 0);
+  setLimitSelect($('setUpload'), c.uploadLimitKBs || 0);
   $('setDownload').value = String(c.downloadLimitKBs || 0);
   $('setSkipExisting').checked = c.skipExisting !== false;
   $('setSlowMode').checked = !!c.slowMode;
@@ -2204,7 +2274,11 @@ $('rebuildThumbs').onclick = async () => {
       if (!res.ok) throw new Error('读取原文件失败 HTTP ' + res.status);
       const blob = await res.blob();
       const thumb = f.type === 'video' ? await makeVideoThumb(blob, 1) : await makeImageThumb(blob);
-      if (!thumb) reason = f.type === 'video' ? '浏览器无法解码该视频（格式不支持）' : '浏览器无法解码该图片（可能是 HEIC）';
+      if (!thumb && f.type === 'video') {
+        const codec = await videoCodec(blob);
+        reason = codec === 'h265' ? 'H.265（HEVC）编码：浏览器解不了视频轨，只能下载后播放'
+          : '浏览器无法解码该视频（格式不支持）';
+      } else if (!thumb) reason = '浏览器无法解码该图片（可能是 HEIC）';
       else if (!await postThumb(f.path, thumb)) reason = '预览图写入 U 盘失败';
       else ok++;
     } catch (e) { reason = e.message || '未知错误'; }

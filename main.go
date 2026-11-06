@@ -35,7 +35,7 @@ const maxChunk = 4 << 20 // server-side cap for one PUT, browser sends 2 MiB
 
 // Bump this whenever a new binary is built; /api/version exposes it and
 // /api/update uses "-version" to prove a candidate binary can actually run.
-const buildTag = "2026-11-06.19"
+const buildTag = "2026-11-06.20"
 
 // The ONT has no reliable /etc/localtime. Pin archive dates to Beijing time
 // so a photo taken just after midnight does not land in the previous UTC day.
@@ -104,10 +104,13 @@ func settingsPath() string {
 }
 
 func sanitizeSettings(s settings) settings {
-	if s.UploadLimitKBs < 0 || s.UploadLimitKBs > 10240 {
+	// 100 MB/s is well past anything the USB stick can do; the upper bound only
+	// exists to reject nonsense, and it must not clip the 15 MB/s preset.
+	const maxLimitKBs = 102400
+	if s.UploadLimitKBs < 0 || s.UploadLimitKBs > maxLimitKBs {
 		s.UploadLimitKBs = 0
 	}
-	if s.DownloadLimitKBs < 0 || s.DownloadLimitKBs > 10240 {
+	if s.DownloadLimitKBs < 0 || s.DownloadLimitKBs > maxLimitKBs {
 		s.DownloadLimitKBs = 0
 	}
 	if s.CleanDays <= 0 || s.CleanDays > 365 {
